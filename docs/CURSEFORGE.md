@@ -13,7 +13,7 @@
   - Release-Typ: Release
   - Game Version: die aktuelle WoW-Forever-Version auswählen (Interface 16001)
   - Changelog: Abschnitt „1.0.0“ aus `CHANGELOG.md`
-- **Nach dem Anlegen:** Projekt-ID als `## X-Curse-Project-ID: <id>` in die TOC eintragen.
+- **Projekt-ID:** 1856355 (steht als `## X-Curse-Project-ID` in der TOC)
 
 ## Spätere Versionen automatisch (GitHub Actions)
 1. Auf CurseForge unter *Account › API Tokens* ein Token erzeugen.
