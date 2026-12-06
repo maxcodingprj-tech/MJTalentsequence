@@ -138,6 +138,18 @@ check(MJTalentSequenceSide:IsShown() and not MJTalentSequenceBar:IsShown(), "Kom
 local side = ns.bar.sideSlots
 check(side[1]:IsShown() and side[1].group.first == 1 and side[1].group.isNext, "Kompakt: 1. Symbol = nächstes Talent")
 check(side[2]:IsShown() and side[2].group.first == 6, "Kompakt: 2. Symbol = das danach")
+check(not ns.bar.side.EmptySlot:IsShown(), "Kompakt: kein Platzhalter bei vorhandener Reihenfolge")
+-- Leere Reihenfolge im Kompakt-Modus: Platzhalter, Rahmen-Ecken überlappen nicht
+local keep = {}
+for i, st in ipairs(ns:GetSteps(1)) do keep[i] = st end
+wipe(ns:GetSteps(1)); ns.bar:Refresh()
+local sb = ns.bar.side
+local h = sb._h
+check(sb.EmptySlot:IsShown() and h >= 80, "Kompakt leer: Platzhalter statt Mini-Leiste (Höhe " .. tostring(h) .. ")")
+check(sb.Border.tl._h + sb.Border.bl._h <= h + 16 + 0.01, "Kompakt leer: Rahmen-Ecken passen übereinander")
+for i, st in ipairs(keep) do ns:GetSteps(1)[i] = st end
+ns.bar:Refresh()
+check(not sb.EmptySlot:IsShown() and sb._h > h, "Kompakt: mit Reihenfolge wieder volle Höhe")
 Rec:Start()
 check(MJTalentSequenceBar:IsShown() and not MJTalentSequenceSide:IsShown(), "Aufnahme nutzt die volle Leiste")
 Rec:Stop()

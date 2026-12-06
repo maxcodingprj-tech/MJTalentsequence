@@ -37,6 +37,8 @@ function Obj:SetText(t) self._text = t end
 function Obj:GetText() return self._text end
 function Obj:SetWidth(w) self._w = w end
 function Obj:GetWidth() return self._w end
+function Obj:SetHeight(h) self._h = h end
+function Obj:GetHeight() return self._h end
 function Obj:SetSize(w, h) self._w, self._h = w, h end
 function Obj:SetAlpha(a) self._alpha = a end
 function Obj:GetAlpha() return self._alpha end

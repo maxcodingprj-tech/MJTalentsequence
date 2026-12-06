@@ -102,19 +102,52 @@ local function DecorateSideBorder(s)
 	local b = CreateFrame("Frame", nil, clip)
 	b:SetAllPoints(s)
 	b:SetFrameLevel(clip:GetFrameLevel())
-	local tl = Piece(b, "UI-Frame-Metal-CornerBottomLeft", true)
-	tl:SetPoint("TOPLEFT", -8, 8)
-	local bl = Piece(b, "UI-Frame-Metal-CornerBottomLeft")
-	bl:SetPoint("BOTTOMLEFT", -8, -8)
-	local left = Piece(b, "!UI-Frame-Metal-EdgeLeft", false, false, true)
-	left:SetPoint("TOPLEFT", tl, "BOTTOMLEFT")
-	left:SetPoint("BOTTOMLEFT", bl, "TOPLEFT")
-	local top = Piece(b, "_UI-Frame-Metal-EdgeBottom", true, true)
-	top:SetPoint("TOPLEFT", tl, "TOPRIGHT")
-	top:SetPoint("TOPRIGHT", s, "TOPRIGHT", 0, 8)
-	local bottom = Piece(b, "_UI-Frame-Metal-EdgeBottom", false, true)
-	bottom:SetPoint("BOTTOMLEFT", bl, "BOTTOMRIGHT")
-	bottom:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, -8)
+	s.Border = {
+		tl = Piece(b, "UI-Frame-Metal-CornerBottomLeft", true),
+		bl = Piece(b, "UI-Frame-Metal-CornerBottomLeft"),
+		left = Piece(b, "!UI-Frame-Metal-EdgeLeft", false, false, true),
+		top = Piece(b, "_UI-Frame-Metal-EdgeBottom", true, true),
+		bottom = Piece(b, "_UI-Frame-Metal-EdgeBottom", false, true),
+	}
+end
+
+-- Native Größe eines Atlas (Fallback: aktuelle Größe der Textur)
+local function AtlasSize(tex, atlas)
+	local info = C_Texture.GetAtlasInfo(atlas)
+	if info and info.width and info.width > 0 then return info.width, info.height end
+	return tex:GetWidth() or 0, tex:GetHeight() or 0
+end
+
+-- Rahmen an die Höhe der Seitenleiste anpassen: Die Eckstücke sind höher als eine kurze Leiste und
+-- würden sich sonst überlappen (sichtbare Balken). Alle Teile werden gemeinsam verkleinert, bis die
+-- beiden Ecken übereinander Platz haben.
+local function LayoutSideBorder(s, height)
+	local p = s.Border
+	if not p then return end
+	local cw, ch = AtlasSize(p.tl, "UI-Frame-Metal-CornerBottomLeft")
+	local _, eh = AtlasSize(p.top, "_UI-Frame-Metal-EdgeBottom")
+	local lw = AtlasSize(p.left, "!UI-Frame-Metal-EdgeLeft")
+	local f = 1
+	if ch > 8 then f = math.max(0.2, math.min(1, height / (2 * ch - 16))) end
+	local o = 8 * f
+	p.tl:SetSize(cw * f, ch * f)
+	p.bl:SetSize(cw * f, ch * f)
+	p.tl:ClearAllPoints()
+	p.tl:SetPoint("TOPLEFT", s, "TOPLEFT", -o, o)
+	p.bl:ClearAllPoints()
+	p.bl:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", -o, -o)
+	p.left:SetWidth(lw * f)
+	p.left:ClearAllPoints()
+	p.left:SetPoint("TOPLEFT", p.tl, "BOTTOMLEFT")
+	p.left:SetPoint("BOTTOMLEFT", p.bl, "TOPLEFT")
+	p.top:SetHeight(eh * f)
+	p.top:ClearAllPoints()
+	p.top:SetPoint("TOPLEFT", p.tl, "TOPRIGHT")
+	p.top:SetPoint("TOPRIGHT", s, "TOPRIGHT", 0, o)
+	p.bottom:SetHeight(eh * f)
+	p.bottom:ClearAllPoints()
+	p.bottom:SetPoint("BOTTOMLEFT", p.bl, "BOTTOMRIGHT")
+	p.bottom:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, -o)
 end
 
 local function Circle(owner, layer, sub, size, color)
@@ -397,6 +430,23 @@ function Bar:CreateSidePanel()
 	s.Done = s:CreateTexture(nil, "ARTWORK")
 	s.Done:SetAtlas("Talents-Checkmark-c60", true)
 
+	-- Leerer Zustand: ein schwacher Platzhalter statt einer zusammengeschrumpften Leiste
+	local e = CreateFrame("Frame", nil, s)
+	e:SetSize(SIDE_WIDTH - 10, 44)
+	e.Border = e:CreateTexture(nil, "ARTWORK")
+	e.Border:SetPoint("TOP", 0, 4)
+	SetScaledAtlas(e.Border, SQUARE.ghost, 30)
+	e.Border:SetAlpha(0.6)
+	e:SetScript("OnEnter", function(frame)
+		if not ns.db.tooltips then return end
+		GameTooltip:SetOwner(frame, "ANCHOR_LEFT")
+		GameTooltip:SetText(L.EMPTY, 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	e:SetScript("OnLeave", GameTooltip_Hide)
+	e:Hide()
+	s.EmptySlot = e
+
 	self.sideSlots = {}
 	s:Hide()
 	self.side = s
@@ -430,6 +480,16 @@ function Bar:RenderSide(groups, steps, nextIndex, unspent)
 		end
 	end
 
+	-- Noch nichts aufgenommen: Platzhalter
+	if #steps == 0 then
+		s.EmptySlot:ClearAllPoints()
+		s.EmptySlot:SetPoint("TOP", 1, y)
+		s.EmptySlot:Show()
+		y = y - (icon + 20)
+	else
+		s.EmptySlot:Hide()
+	end
+
 	-- Alles gelernt: Häkchen statt Talenten
 	if #steps > 0 and not nextIndex then
 		s.Done:ClearAllPoints()
@@ -439,7 +499,12 @@ function Bar:RenderSide(groups, steps, nextIndex, unspent)
 	else
 		s.Done:Hide()
 	end
-	s:SetHeight(-y + 4)
+	local height = -y + 4
+	if height ~= s.layoutHeight then
+		s:SetHeight(height)
+		LayoutSideBorder(s, height)
+		s.layoutHeight = height
+	end
 end
 
 function Bar:CreatePlaceholder()
