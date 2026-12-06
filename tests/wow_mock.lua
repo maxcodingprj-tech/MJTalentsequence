@@ -122,19 +122,17 @@ C_AddOns = { IsAddOnLoaded = function(n) return n == "Blizzard_PlayerSpells" and
 Enum = { TraitEdgeType = { VisualOnly = 0, SufficientForAvailability = 2, RequiredForAvailability = 3, MutuallyExclusive = 4 } }
 
 ---------------------------------------------------------------- Talentbaum
--- id = { group, tier, maxRanks, [edgeTo], [need] }  need = Punkte-Schwelle aus der Spiel-Bedingung (Default tier*5)
+-- id = { group, tier, maxRanks, [edgeTo] }  Schwelle im Spiel = tier*5 Punkte im eigenen Baum
 TREE = {
 	[101] = { 1, 0, 5 }, [102] = { 1, 0, 5 }, [103] = { 1, 1, 5 }, [104] = { 1, 1, 3, 107 }, [105] = { 1, 2, 5 },
 	[106] = { 1, 3, 5 }, [107] = { 1, 4, 3 }, [108] = { 1, 5, 5, 109 }, [109] = { 1, 6, 1 },
-	[111] = { 1, 6, 1, nil, 10 }, -- wie Vigor in Forever: unterste Reihe, aber nur 10 Punkte
+	[111] = { 1, 6, 1 }, -- wie Vigor: unterste Reihe, 30 Punkte
 	[113] = { 1, 0, 2, 114 }, [114] = { 1, 1, 1 }, -- Voraussetzung ohne Schwellen-Problem
 	[201] = { 2, 0, 5 }, [202] = { 2, 0, 5 }, [203] = { 2, 1, 5 }, [210] = { 2, 6, 1 },
 	[301] = { 3, 0, 5 }, [310] = { 3, 6, 1 },
 }
 PURCHASED = {}
 CAN_PURCHASE = {}     -- [id] = false -> Spiel sagt: gerade nicht kaufbar
-GATE_TOTAL = false    -- Spiel zählt Schwellen über alle Bäume
-EDGE_ANY = false      -- Spiel lässt Pfeile schon mit einem Punkt gelten
 MISREPORT = {}        -- [id] = true -> Spiel meldet für dieses Talent die Schwelle umgekehrt (Prüfung testen)
 SPEC_GROUP = 1
 NO_CONFIG = {}
@@ -150,7 +148,7 @@ end
 local function EdgesMetFor(id)
 	for _, src in ipairs(Sources(id)) do
 		local r = PURCHASED[src] or 0
-		if EDGE_ANY then if r < 1 then return false end elseif r < TREE[src][3] then return false end
+		if r < TREE[src][3] then return false end
 	end
 	return true
 end
@@ -160,8 +158,8 @@ C_Traits = {
 		if not t then return { ID = 0 } end
 		local edges = {}
 		if t[4] then edges[1] = { targetNode = t[4], type = 3 } end
-		local need = t[5] or t[2] * 5
-		return { ID = id, isVisible = true, groupIDs = { t[1] }, maxRanks = t[3], ranksPurchased = PURCHASED[id] or 0,
+		local need = t[2] * 5
+		return { ID = id, isVisible = true, groupIDs = { t[1] }, posY = 1200 + t[2] * 600 + (id % 3), maxRanks = t[3], ranksPurchased = PURCHASED[id] or 0,
 			entryIDs = { id * 10 }, visibleEdges = edges, conditionIDs = need > 0 and { id * 1000 + need } or {},
 			canPurchaseRank = CAN_PURCHASE[id] ~= false, meetsEdgeRequirements = EdgesMetFor(id) }
 	end,
@@ -169,10 +167,11 @@ C_Traits = {
 		local need = condID % 1000
 		local id = (condID - need) / 1000
 		local spent = 0
-		for nid, r in pairs(PURCHASED) do if GATE_TOTAL or TREE[nid][1] == TREE[id][1] then spent = spent + r end end
+		for nid, r in pairs(PURCHASED) do if TREE[nid][1] == TREE[id][1] then spent = spent + r end end
 		local met = spent >= need
 		if MISREPORT[id] then met = not met end
-		return { condID = condID, isGate = true, type = 0, spentAmountRequired = need, isMet = met }
+		-- wie im Spiel: Restmenge („Spend %d more points“), erfüllt -> 0
+		return { condID = condID, isGate = true, type = 0, spentAmountRequired = math.max(0, need - spent), isMet = met }
 	end,
 	GetTreeCurrencyInfo = function() return { { traitCurrencyID = 9, spent = 3, quantity = UNSPENT or 1 } } end,
 	GetEntryInfo = function(_, entryID) return { definitionID = entryID + 1 } end,

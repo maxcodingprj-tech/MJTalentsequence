@@ -2,7 +2,7 @@
 -- Aufruf: python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence
 --
 -- Lädt die Addon-Dateien in TOC-Reihenfolge gegen einen WoW-Mock (wow_mock.lua) und spielt Login,
--- Übernahme aus MJTalentPath, Aufnahme mit Regeln und Darstellung, Fortschritt, Kalibrierung,
+-- Übernahme aus MJTalentPath, Aufnahme mit Regeln und Darstellung, Fortschritt, Schwellen unabhängig vom echten Stand,
 -- Prüfung, Spec-Wechsel, Menü, Einstellungen und Fehlerisolierung durch (scenario.lua).
 -- Danach: deDE muss dieselben Schlüssel haben wie enUS.
 local ADDON_DIR = ...

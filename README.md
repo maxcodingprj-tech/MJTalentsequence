@@ -8,10 +8,10 @@ No website, no import strings, no guessing. Open your talents, click the record 
 
 - **Record in the talent window itself.** Click the slim record button on the left of the bar, then click talents. Left-click adds a point, right-click takes the last one back, Esc stops. Recording ends on its own at 51 points (level 10–60).
 - **The tree shows your planned state, not your real one.** While recording, every talent is drawn the way the game would show it after the points you have recorded: green when you can take it, gold when it's maxed, greyed out and locked when the tree doesn't have enough points yet, grey when a prerequisite is missing. The real rank numbers and tier boxes are hidden until you stop.
-- **Rules straight from the game.** Tier requirements, prerequisite arrows and max ranks are read from the talent tree data, not hard-coded – so it works for every class. `/mjts check` compares the rules with the game for your character, if you ever want to be sure.
+- **Rules straight from the talent tree.** Tier requirements (5 points per row in that tree), prerequisite arrows and max ranks are read from the tree itself – so it works for every class. While recording, only the points you record count; talents your character already has are ignored. `/mjts check` compares the rules with the game for your character, if you ever want to be sure.
 - **Follow it while levelling.** A bar below the talent window shows the whole sequence with the level for each point. Talents you already have are ticked off, the next one is highlighted in the bar and glows in the tree – but only when you actually have a free talent point.
 - **Starts where you are.** Already level 25? Everything you've learned counts as done, the next talent is the first one you're missing.
-- **Primary and secondary spec** each have their own sequence, saved per character.
+- **Dual spec:** primary and secondary specialization each have their own sequence, saved per character. The glow follows your active spec.
 - **Minimal Footprint** (optional): a small panel next to the window with just the record button and your next two talents.
 - **Warns about broken sequences.** If a talent changes in a patch, the affected step is marked red with the reason.
 - Tooltips everywhere, and they can be turned off (Shift-click the record button or an icon).

@@ -184,35 +184,29 @@ local m = ns.model
 local ok, err = ns.Model.CanAdd(m, { ranks = {}, groupPts = { [1] = 30 }, total = 30 }, 107)
 check(not ok and err:match("Requires Spell10400 at max rank"), "Voraussetzungs-Pfeil greift: " .. tostring(err))
 
--- Schwelle kommt aus dem Spiel, nicht aus der Reihe (Vigor-Fall)
-check(m.nodes[111].need == 10, "Schwelle von Talent 111 = 10 aus Bedingung")
-local ok2, err2 = ns.Model.CanAdd(m, { ranks = {}, groupPts = { [1] = 9 }, total = 9 }, 111)
-check(not ok2 and err2:match("10 points in Assassination"), "9 Punkte reichen nicht")
-check(ns.Model.CanAdd(m, { ranks = {}, groupPts = { [1] = 10 }, total = 10 }, 111), "10 Punkte reichen für die unterste Reihe")
-check(m.gateScope == "group" and m.edgeRule == "max", "Classic-Regeln ohne Gegenbeweis")
+-- Schwelle kommt aus der Reihe im Baum, nicht aus der Restmenge des Spiels (Vigor-Fall)
+check(m.nodes[111].tier == 6 and m.nodes[111].need == 30, "Talent 111: unterste Reihe = 30 Punkte")
+check(not ns.Model.CanAdd(m, { ranks = {}, groupPts = { [1] = 29 }, total = 29 }, 111), "29 Punkte reichen nicht")
+check(ns.Model.CanAdd(m, { ranks = {}, groupPts = { [1] = 30 }, total = 30 }, 111), "30 Punkte reichen")
+check(not ns.Model.CanAdd(m, { ranks = {}, groupPts = { [2] = 30 }, total = 30 }, 103), "Punkte in anderem Baum zählen nicht")
 
 local lines = 0
 ns.Model.AddDebugLines(m, 111, { AddLine = function() lines = lines + 1 end, AddDoubleLine = function() lines = lines + 1 end }, ns.Model.Simulate(m, {}))
 check(lines >= 7, "Debug-Zeilen für Talent: " .. lines)
 
--- Kalibrierung: Spiel zählt alle Bäume zusammen -> erkannt
-GATE_TOTAL = true
-PURCHASED = { [201] = 5 }
-local mt = ns.Model.Build(tf)
-check(mt.gateScope == "total", "Schwelle über alle Bäume erkannt")
-check(ns.Model.CanAdd(mt, { ranks = {}, groupPts = { [2] = 5 }, total = 5 }, 103), "Punkte in Combat zählen dann für Assassination")
-GATE_TOTAL = false
--- Kalibrierung: Pfeil gilt schon mit einem Punkt -> erkannt
-EDGE_ANY = true
-PURCHASED = { [101] = 5, [113] = 1 }
-mt = ns.Model.Build(tf)
-check(mt.edgeRule == "any", "Pfeil mit einem Punkt erkannt")
-check(ns.Model.CanAdd(mt, { ranks = { [113] = 1 }, groupPts = { [1] = 6 }, total = 6 }, 114), "114 dann schon mit 113 auf 1 wählbar")
-EDGE_ANY = false
-mt = ns.Model.Build(tf)
-check(mt.edgeRule == "max", "Mit Gegenbeweis bleibt Maximalrang")
+-- Bug 06.12.: Charakter hat schon Punkte vergeben -> die Aufnahme darf sie nicht mitzählen
+PURCHASED = { [101] = 5, [102] = 4, [104] = 3, [105] = 5, [106] = 3 }   -- 20 Punkte im Baum
+local mr = ns.Model.Build(tf)
+check(mr.nodes[105].need == 10 and mr.nodes[107].need == 20 and mr.nodes[109].need == 30,
+	"Schwellen unabhängig von gelernten Punkten (10/20/30)")
+local s0 = ns.Model.Simulate(mr, {})
+local ok3, err3 = ns.Model.CanAdd(mr, s0, 105)
+check(not ok3 and err3:match("10 points"), "Ohne aufgenommene Punkte bleibt Reihe 3 gesperrt")
+check(not ns.Model.CanAdd(mr, { ranks = { [104] = 3 }, groupPts = { [1] = 19 }, total = 19 }, 107), "Reihe 5 braucht 20 aufgenommene Punkte")
+check(not ns.Model.CanAdd(mr, s0, 114), "Voraussetzung zählt nur aufgenommene Ränge")
+PURCHASED = { [101] = 3 }
 
--- /mjts check vergleicht mit dem Spiel
+-- /mjts check vergleicht mit dem Spiel (auch mit Restmengen bei offenen Schwellen)
 PURCHASED = { [101] = 5, [113] = 2, [104] = 3 }
 SlashCmdList.MJTALENTSEQUENCE("check")
 check(lastChat():match("Rules match the game"), "Prüfung: Regeln stimmen (" .. lastChat() .. ")")
@@ -227,6 +221,16 @@ Rec:Start()
 check(POPUP == "MJTALENTSEQUENCE_OVERWRITE" and not Rec:IsRecording(), "Überschreiben wird erfragt")
 AcceptPopup()
 check(Rec:IsRecording() and #ns:GetSteps(1) == 0, "Neue Aufnahme nach Bestätigung")
+-- Charakter hat schon 7 Punkte im Baum: Aufnahme zählt nur ihre eigenen Punkte
+PURCHASED = { [101] = 5, [102] = 2 }
+ns.bar:Refresh()
+for _ = 1, 3 do click(101) end
+check(state(103) == "locked" and FIND_OVERLAY(103).Dim:IsShown(), "3 aufgenommene + 7 echte Punkte: Reihe 2 bleibt ausgegraut")
+click(103)
+check(#ns:GetSteps(1) == 3 and lastErr():match("5 points"), "Reihe 2 lässt sich nicht aufnehmen")
+click(101); click(101)
+check(state(103) == "selectable", "Erst nach 5 aufgenommenen Punkten frei")
+wipe(ns:GetSteps(1)); PURCHASED = { [101] = 3 }; ns.bar:Refresh()
 
 -- Kampf beendet Aufnahme
 COMBAT = true
@@ -241,6 +245,17 @@ tf:SetTab(2); Flush()
 check(ns.bar:CurrentSpec() == 2 and #ns:GetSteps(2) == 0, "Secondary hat eigene Reihenfolge")
 Rec:Start(); click(301); Rec:Stop()
 check(#ns:GetSteps(2) == 1 and #ns:GetSteps(1) == 0, "Pro Spec gespeichert")
+-- Dual Spec: Reihenfolge hängt an der Spec, Leuchten nur für die aktive
+ns:GetSteps(1)[1] = { node = 102, spell = 10200 }
+UNSPENT = 1
+SPEC_GROUP = 2; FireEvent("ACTIVE_TALENT_GROUP_CHANGED"); Flush()
+check(ns.bar.slots[1].group.node == 301 and ns.bar.treeGlow:IsShown(), "Aktive Spec 2, Tab 2: Reihenfolge von Spec 2, Baum leuchtet")
+tf:SetTab(1); Flush()
+check(ns.bar.slots[1].group.node == 102 and not ns.bar.treeGlow:IsShown(), "Tab 1 bei aktiver Spec 2: Reihenfolge von Spec 1, kein Leuchten")
+SPEC_GROUP = 1; FireEvent("ACTIVE_TALENT_GROUP_CHANGED"); Flush()
+check(ns.bar.treeGlow:IsShown(), "Nach Wechsel zurück auf Spec 1 leuchtet Tab 1 wieder")
+tf:SetTab(2); Flush()
+wipe(ns:GetSteps(1))
 NO_CONFIG[2] = true
 Rec:Start()
 check(not Rec:IsRecording() and lastErr():match("no talent tree"), "Spec ohne Talentbaum wird nicht aufgenommen")
@@ -284,7 +299,7 @@ MJTalentSequenceDB.tooltips = true
 
 -- Tooltip-Umschalter
 SHIFT = true
-ns:GetSteps(1)[1] = { node = 101, spell = 10100 }
+ns:GetSteps(1)[1] = { node = 102, spell = 10200 }
 ns.bar:Refresh()
 local slotClick = ns.bar.slots[1]:GetScript("OnClick")
 slotClick(ns.bar.slots[1], "LeftButton")

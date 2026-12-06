@@ -25,14 +25,21 @@ allein ist auf CurseForge schon ein Classic-Addon).
 - Bäume: `C_Traits.GetGroupDisplayInfoByTreeID`; als Baum zählt die Gruppe mit Baum-Überschrift (Vigor-Fix).
 - Rangstand: `ranksPurchased` (inkl. noch nicht übernommener Änderungen), freie Punkte:
   `GetTreeCurrencyInfo(configID, treeID, false)[1].quantity`.
-- Regeln (Core/Model.lua):
-  - Schwelle = höchstes `spentAmountRequired` der Gate-/Available-Bedingungen von Node und Entry.
-  - Pfeile: `RequiredForAvailability` = alle Quellen, `SufficientForAvailability` = eine.
-  - Max. Rang, 51 Punkte gesamt.
-  - **Kalibrierung am echten Zustand:** (a) zählt die Schwelle pro Baum oder über alle Bäume (`cond.isMet`),
-    (b) braucht ein Pfeil die Quelle auf Maximalrang oder reicht ein Punkt (`meetsEdgeRequirements`). Nur eindeutige
-    Fälle zählen, Abweichung von Classic nur mit Beleg ohne Gegenbeleg.
-  - `/mjts check` vergleicht die Regeln mit dem Spiel für den aktuellen Charakter.
+- Regeln (Core/Model.lua), **nur gegen die aufgenommenen Punkte** (Bug 06.12.: echte Punkte wurden mitgezählt):
+  - Schwelle = Reihe × 5 im eigenen Baum. Reihe aus `posY` (kleinste echte Lücke zwischen Reihen im ganzen Fenster,
+    3 % der Höhe als Toleranz, Reihe 0 = oben).
+  - **`spentAmountRequired` ist die Restmenge** (`TALENT_FRAME_GATE_TOOLTIP_FORMAT` = „Spend %d more points to unlock
+    this row“) und hängt vom echten Stand ab. Daraus kam der Fehler – und auch die frühere falsche Annahme
+    „Vigor braucht nur 10“ (Vigor ist das 31-Punkte-Talent, Schwelle 30). Nur noch für `/mjts check`.
+  - Pfeile: `RequiredForAvailability` = alle Quellen, `SufficientForAvailability` = eine, jeweils Maximalrang.
+  - Max. Rang, 51 Punkte gesamt. Keine Kalibrierung am echten Zustand mehr.
+  - `/mjts check`: erfüllt laut Spiel ⇔ genug echte Punkte im Baum; offene Schwelle: echte Punkte + Restmenge = Schwelle;
+    Pfeile gegen `meetsEdgeRequirements`.
+- Dual Spec: Reihenfolge je Spec-Gruppe (Tab-ID = Spec-Gruppe); Leiste zeigt immer den angesehenen Tab, das Leuchten
+  nur für die aktive Spec; Aktualisierung bei `ACTIVE_TALENT_GROUP_CHANGED`/`ACTIVE_PLAYER_SPECIALIZATION_CHANGED`/
+  `PLAYER_TALENT_UPDATE` (nur registriert, wenn der Client das Event kennt).
+- Kompakt-Modus: Rahmen der Seitenleiste wird mit der Höhe skaliert (Ecken sonst höher als die leere Leiste),
+  Platzhalter bei leerer Reihenfolge.
 - Aufnahme ohne echtes Skillen: eigene Klickflächen über den Talent-Buttons (Links = Punkt, Rechts = zurück).
   Jede Klickfläche zeichnet den geplanten Zustand wie Blizzards `CalculateVisualState`/`ApplyVisualState`:
   `maxed` gelb, `selectable` grün (Rangzahl grün, auch 0), `normal` gelb, `locked` (Schwelle) Atlas
@@ -57,10 +64,11 @@ allein ist auf CurseForge schon ein Classic-Addon).
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (100 Prüfungen, inkl. Locales-Vollständigkeit).
+  (109 Prüfungen, inkl. Locales-Vollständigkeit).
 - Ingame (BugSack offen):
   1. Login mit Stub → Chat-Hinweis „übernommen“, Leiste zeigt alte Reihenfolge.
-  2. Neue Aufnahme auf einem frischen Twink: Reihe 2 ausgegraut mit Schloss, nach 5 Punkten grün; Talent mit Pfeil
+  2. Neue Aufnahme auf einem Charakter mit schon vergebenen Punkten (Schwellen dürfen erst mit aufgenommenen Punkten
+     aufgehen) und auf einem frischen Twink: Reihe 2 ausgegraut mit Schloss, nach 5 Punkten grün; Talent mit Pfeil
      grau, bis die Quelle voll ist; Esc beendet; echte Rangzahlen danach wieder da.
   3. `/mjts check` auf mehreren Klassen → „Rules match the game“.
   4. Level-up mit freiem Punkt → nächstes Talent leuchtet; Punkt verteilen (ohne Übernehmen) → Haken.

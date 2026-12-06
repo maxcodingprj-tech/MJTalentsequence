@@ -16,7 +16,7 @@ globals = {
 read_globals = {
 	"CreateFrame", "UIParent", "PlayerSpellsFrame", "DEFAULT_CHAT_FRAME", "UIErrorsFrame",
 	"GameTooltip", "GameTooltip_Hide", "C_Timer", "C_Traits", "C_Spell", "C_Texture", "C_AddOns",
-	"C_SpecializationInfo", "Enum", "EventUtil", "MenuUtil", "Settings", "NineSliceUtil",
+	"C_SpecializationInfo", "C_EventUtils", "Enum", "EventUtil", "MenuUtil", "Settings", "NineSliceUtil",
 	"SOUNDKIT", "PlaySound", "StaticPopup_Show", "YES", "NO", "InCombatLockdown",
 	"IsShiftKeyDown", "IsAltKeyDown", "hooksecurefunc", "geterrorhandler", "wipe",
 }

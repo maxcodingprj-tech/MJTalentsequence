@@ -11,8 +11,13 @@ First public release (formerly MJTalentPath).
   maxed talents gold. The real rank numbers, glows and tier boxes are hidden while recording and restored after.
 - Fixed: the settings page and `/mjts` did nothing (settings were never registered).
 - The bar and the settings page now always agree (menu, Shift-click and settings use the same setting).
-- Rules are calibrated against your character: whether tier requirements count per tree or across all trees,
-  and whether a prerequisite needs max rank, is read from the game instead of assumed.
+- Fixed: tier requirements were read from the game's "points still needed" value, so talents you had already
+  spent counted towards the recording (a row needing 10 points could unlock after 3 recorded points). Recording
+  now ignores your learned talents completely: tier requirement = row × 5 points recorded in that tree.
+- Dual spec: each specialization has its own sequence; the bar always shows the sequence of the tab you're
+  looking at, the tree glow only appears for your active specialization and follows spec switches.
+- Compact mode (Minimal Footprint): the panel frame scales with the panel and shows a placeholder when nothing
+  is recorded yet, instead of overlapping frame pieces.
 - New `/mjts check` compares the rules with the game for your character.
 - Saved sequences are checked against the current tree: impossible steps are marked red with the reason,
   talents that no longer exist are skipped.

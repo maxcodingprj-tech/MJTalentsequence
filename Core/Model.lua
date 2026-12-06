@@ -2,13 +2,14 @@ local _, ns = ...
 local L = ns.L
 
 -- Liest den Talentbaum aus dem offenen Talentfenster (Forever nutzt C_Traits) und prüft bei der
--- Aufnahme dieselben Regeln wie das Spiel. Alles kommt aus den Baumdaten selbst:
---   * Punkte-Schwellen aus den Bedingungen der Talente (spentAmountRequired),
+-- Aufnahme die Classic-Regeln – ausschließlich gegen die aufgenommenen Punkte, nie gegen das, was der
+-- Charakter schon gelernt hat:
+--   * Punkte-Schwelle = Reihe im Baum × 5 (Reihe aus der Position posY, wie im Talentfenster),
 --   * Voraussetzungen aus den Pfeilen (RequiredForAvailability = alle, SufficientForAvailability = eine),
+--     Quelle jeweils auf Maximalrang,
 --   * max. Rang und 51 Punkte gesamt.
--- Zwei Details werden zusätzlich am echten Zustand des Charakters abgelesen (Kalibrierung), statt sie
--- anzunehmen: ob eine Schwelle im eigenen Baum oder über alle Bäume zählt, und ob ein Pfeil die
--- Quelle auf Maximalrang verlangt oder ein Punkt reicht. Ohne Gegenbeweis gilt die Classic-Regel.
+-- Wichtig: spentAmountRequired der Spiel-Bedingungen ist die RESTMENGE („Spend %d more points…“) und
+-- hängt damit vom echten Stand ab. Sie dient nur noch /mjts check zum Gegenprüfen.
 local Model = {}
 ns.Model = Model
 
@@ -16,6 +17,7 @@ local EDGE = Enum.TraitEdgeType or {}
 local EDGE_SUFFICIENT = EDGE.SufficientForAvailability or 2
 local EDGE_REQUIRED = EDGE.RequiredForAvailability or 3
 local COND_AVAILABLE = Enum.TraitConditionType and Enum.TraitConditionType.Available or 0
+local POINTS_PER_TIER = 5
 
 local function SpellForNode(configID, info)
 	local entryID = (info.activeEntry and info.activeEntry.entryID) or (info.entryIDs and info.entryIDs[1])
@@ -30,28 +32,22 @@ local function SpellForNode(configID, info)
 	return spellID, icon, name, entry.conditionIDs
 end
 
--- Höchste Punkte-Schwelle aus den Bedingungen eines Talents (0 = keine)
-local function GateFromConditions(configID, condIDs, gates)
-	local best = 0
-	if type(condIDs) ~= "table" then return best end
+-- Schwellen-Bedingungen eines Talents sammeln (nur zum Gegenprüfen, siehe oben)
+local function CollectGates(configID, condIDs, gates)
+	if type(condIDs) ~= "table" then return end
 	for _, condID in ipairs(condIDs) do
 		local c = C_Traits.GetConditionInfo(configID, condID)
-		local req = c and c.spentAmountRequired
-		if type(req) == "number" and req > 0 and (c.isGate or c.type == COND_AVAILABLE) then
-			if req > best then best = req end
+		if c and (c.isGate or (c.type == COND_AVAILABLE and c.spentAmountRequired)) then
 			gates[#gates + 1] = c
 		end
 	end
-	return best
 end
 
--- Ist die Quelle eines Pfeils erfüllt? (Classic: Maximalrang; per Kalibrierung ggf. ein Punkt)
+-- Ist die Quelle eines Pfeils erfüllt? (Classic: Maximalrang)
 local function SourceMet(m, src, ranks)
 	local sn = m.nodes[src]
 	if not sn then return true end   -- Quelle nicht im Fenster: Spiel entscheidet, nicht blockieren
-	local r = ranks[src] or 0
-	if m.edgeRule == "any" then return r > 0 end
-	return r >= sn.maxRanks
+	return (ranks[src] or 0) >= sn.maxRanks
 end
 
 -- Pfeile eines Talents erfüllt? Liefert false + Name der fehlenden Quelle
@@ -75,7 +71,7 @@ function Model.Build(tf)
 
 	local m = {
 		configID = configID, treeID = treeID, nodes = {}, groupNames = {},
-		gateScope = "group", edgeRule = "max", gateChecks = {},
+		gateChecks = {},
 	}
 	if treeID and C_Traits.GetGroupDisplayInfoByTreeID then
 		for _, d in ipairs(C_Traits.GetGroupDisplayInfoByTreeID(treeID) or {}) do
@@ -98,8 +94,8 @@ function Model.Build(tf)
 		if info and info.ID and info.ID ~= 0 and (info.maxRanks or 0) > 0 and info.isVisible ~= false then
 			local spellID, icon, name, entryConds = SpellForNode(configID, info)
 			local gates = {}
-			local need = math.max(GateFromConditions(configID, info.conditionIDs, gates),
-				GateFromConditions(configID, entryConds, gates))
+			CollectGates(configID, info.conditionIDs, gates)
+			CollectGates(configID, entryConds, gates)
 			local n = {
 				id = nodeID,
 				group = TreeGroup(info.groupIDs),
@@ -107,7 +103,8 @@ function Model.Build(tf)
 				conds = { info.conditionIDs, entryConds },
 				maxRanks = info.maxRanks,
 				ranks = info.ranksPurchased or 0,
-				need = need,
+				posY = type(info.posY) == "number" and info.posY or 0,
+				need = 0,
 				spellID = spellID,
 				icon = icon or 134400,
 				name = name or "?",
@@ -143,8 +140,29 @@ function Model.Build(tf)
 		table.sort(n.sufficient)
 	end
 
-	Model.Calibrate(m)
+	Model.AssignTiers(m)
 	return m
+end
+
+-- Reihe jedes Talents aus seiner Position: Abstand der Reihen = kleinste echte Lücke zwischen zwei
+-- posY im ganzen Fenster (kleine Versätze innerhalb einer Reihe zählen nicht), Reihe 0 = oberste Reihe.
+-- So zählen auch Reihen ohne Talent mit.
+function Model.AssignTiers(m)
+	local ys = {}
+	for _, n in pairs(m.nodes) do ys[#ys + 1] = n.posY end
+	table.sort(ys)
+	local top = ys[1] or 0
+	local tolerance = ((ys[#ys] or 0) - top) * 0.03
+	local gap
+	for i = 2, #ys do
+		local d = ys[i] - ys[i - 1]
+		if d > tolerance and d > 0 and (not gap or d < gap) then gap = d end
+	end
+	for _, n in pairs(m.nodes) do
+		local tier = gap and math.floor((n.posY - top) / gap + 0.5) or 0
+		n.tier = tier
+		n.need = tier * POINTS_PER_TIER
+	end
 end
 
 -- Gelernte Punkte pro Baum und gesamt laut Spiel
@@ -158,46 +176,22 @@ local function RealSpent(m)
 	return spentGroup, spentTotal, ranks
 end
 
--- Liest die beiden offenen Regel-Details am echten Zustand ab. Nur eindeutige Fälle zählen,
--- und die Abweichung von der Classic-Regel braucht Belege ohne Gegenbeleg.
-function Model.Calibrate(m)
-	local spentGroup, spentTotal = RealSpent(m)
-	local byGroupVotes, byTotalVotes = 0, 0
-	for _, gc in ipairs(m.gateChecks) do
-		local req, met = gc.cond.spentAmountRequired, gc.cond.isMet
-		local byGroup = (spentGroup[gc.node.group] or 0) >= req
-		local byTotal = spentTotal >= req
-		if byGroup ~= byTotal and type(met) == "boolean" then
-			if met == byTotal then byTotalVotes = byTotalVotes + 1 else byGroupVotes = byGroupVotes + 1 end
-		end
-	end
-	m.gateScope = (byTotalVotes > 0 and byGroupVotes == 0) and "total" or "group"
-
-	local anyVotes, maxVotes = 0, 0
-	for _, n in pairs(m.nodes) do
-		local src = (#n.required + #n.sufficient == 1) and (n.required[1] or n.sufficient[1])
-		local sn = src and m.nodes[src]
-		if sn and type(n.gameEdgesMet) == "boolean" and sn.ranks > 0 and sn.ranks < sn.maxRanks then
-			if n.gameEdgesMet then anyVotes = anyVotes + 1 else maxVotes = maxVotes + 1 end
-		end
-	end
-	m.edgeRule = (anyVotes > 0 and maxVotes == 0) and "any" or "max"
-end
-
 -- Vergleicht die Regeln mit dem Spiel für den aktuellen Zustand des Charakters
 function Model.Check(m)
 	local r = { gateOK = 0, gateAll = 0, edgeOK = 0, edgeAll = 0, bad = {} }
 	if not m then return r end
-	local spentGroup, spentTotal, ranks = RealSpent(m)
+	local spentGroup, _, ranks = RealSpent(m)
+	-- Schwelle: erfüllt laut Spiel <=> genug Punkte im Baum; noch offen -> Restmenge muss genau passen
 	for _, gc in ipairs(m.gateChecks) do
-		if type(gc.cond.isMet) == "boolean" then
-			local spent = m.gateScope == "total" and spentTotal or (spentGroup[gc.node.group] or 0)
-			r.gateAll = r.gateAll + 1
-			if (spent >= gc.cond.spentAmountRequired) == gc.cond.isMet then
-				r.gateOK = r.gateOK + 1
-			else
-				r.bad[gc.node.name] = true
+		local c, n = gc.cond, gc.node
+		if type(c.isMet) == "boolean" then
+			local spent = spentGroup[n.group] or 0
+			local ok = (spent >= n.need) == c.isMet
+			if ok and not c.isMet and type(c.spentAmountRequired) == "number" then
+				ok = spent + c.spentAmountRequired == n.need
 			end
+			r.gateAll = r.gateAll + 1
+			if ok then r.gateOK = r.gateOK + 1 else r.bad[n.name] = true end
 		end
 	end
 	for _, n in pairs(m.nodes) do
@@ -221,7 +215,7 @@ function Model.AddDebugLines(m, nodeID, tooltip, s)
 	tooltip:AddLine(" ")
 	L2("nodeID", nodeID)
 	L2("groupIDs", table.concat(n.groupIDs or {}, ", "))
-	L2("tree group / need", tostring(n.group) .. " / " .. n.need .. " (" .. m.gateScope .. ", edges " .. m.edgeRule .. ")")
+	L2("tree group / tier / need", tostring(n.group) .. " / " .. tostring(n.tier) .. " / " .. n.need .. "  (posY " .. tostring(n.posY) .. ")")
 	L2("recorded in group / total", (s.groupPts[n.group] or 0) .. " / " .. s.total)
 	L2("req / suff", table.concat(n.required, ",") .. " / " .. table.concat(n.sufficient, ","))
 	L2("game: canPurchase / edgesMet", tostring(n.canPurchase) .. " / " .. tostring(n.gameEdgesMet))
@@ -274,19 +268,13 @@ function Model.CanAdd(m, s, nodeID)
 	if (s.ranks[nodeID] or 0) >= n.maxRanks then
 		return false, L.ERR_MAXED:format(n.name), "maxed"
 	end
-	if n.need > 0 then
-		local spent = m.gateScope == "total" and s.total or (s.groupPts[n.group] or 0)
-		if spent < n.need then
-			if m.gateScope == "total" then
-				return false, L.ERR_GATE_TOTAL:format(n.need), "gate"
-			end
-			return false, L.ERR_TIER:format(n.need, m.groupNames[n.group] or "?"), "gate"
-		end
+	if n.need > 0 and (s.groupPts[n.group] or 0) < n.need then
+		return false, L.ERR_TIER:format(n.need, m.groupNames[n.group] or "?"), "gate"
 	end
 	local ok, missing = EdgesMet(m, n, s.ranks)
 	if not ok then
 		local name = m.nodes[missing] and m.nodes[missing].name or "?"
-		return false, (m.edgeRule == "any" and L.ERR_PREREQ_ANY or L.ERR_PREREQ):format(name), "prereq"
+		return false, L.ERR_PREREQ:format(name), "prereq"
 	end
 	return true
 end

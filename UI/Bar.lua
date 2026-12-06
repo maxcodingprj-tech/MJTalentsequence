@@ -280,6 +280,10 @@ function Bar:Create(tf)
 	ns:On("TRAIT_CONFIG_UPDATED", QueueIfShown)
 	ns:On("TRAIT_NODE_CHANGED", QueueIfShown)
 	ns:On("PLAYER_LEVEL_UP", QueueIfShown)
+	-- Dual Spec: Wechsel der aktiven Spezialisierung (Leuchten gilt nur für die aktive)
+	ns:OnIfValid("ACTIVE_TALENT_GROUP_CHANGED", QueueIfShown)
+	ns:OnIfValid("ACTIVE_PLAYER_SPECIALIZATION_CHANGED", QueueIfShown)
+	ns:OnIfValid("PLAYER_TALENT_UPDATE", QueueIfShown)
 
 	if tf:IsShown() then Queue() else f:Hide() end
 end

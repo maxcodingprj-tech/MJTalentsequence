@@ -30,6 +30,12 @@ function ns:On(event, fn)
 	list[#list + 1] = fn
 end
 
+-- Wie ns:On, aber nur für Events, die dieser Client kennt (unbekannte Events werfen sonst einen Fehler)
+function ns:OnIfValid(event, fn)
+	if C_EventUtils and C_EventUtils.IsEventValid and not C_EventUtils.IsEventValid(event) then return end
+	self:On(event, fn)
+end
+
 ---------------------------------------------------------------- Ausgaben
 function ns.Print(msg)
 	DEFAULT_CHAT_FRAME:AddMessage("|cffd8b25f" .. ns.TITLE .. "|r: " .. msg)
