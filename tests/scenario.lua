@@ -1,0 +1,298 @@
+local function check(cond, msg) if not cond then error("FAIL: " .. msg, 2) end log("ok", msg) end
+local function lastErr() for i = #LOG, 1, -1 do if LOG[i]:match("^ERR") then return LOG[i] end end end
+local function lastChat() for i = #LOG, 1, -1 do if LOG[i]:match("^CHAT") then return LOG[i] end end end
+
+-- Vorgänger MJTalentPath war noch installiert (Migrations-Stub lädt seine Daten)
+MJTalentPathDB = { tooltips = true, minimal = false }
+MJTalentPathCharDB = { version = 1, specs = { [1] = { steps = { { node = 101, spell = 10100 }, { node = "kaputt" } } } } }
+
+FireEvent("ADDON_LOADED", "MJTalentSequence")
+FireEvent("PLAYER_LOGIN")
+local ns = NS
+check(MJTalentSequenceDB.tooltips == true and MJTalentSequenceDB.minimal == false, "DB mit Defaults initialisiert")
+check(#ns:GetSteps(1) == 1 and ns:GetSteps(1)[1].node == 101, "Reihenfolge aus MJTalentPath übernommen, kaputter Schritt verworfen")
+check(MJTalentSequenceCharDB.legacyImported, "Übernahme nur einmal")
+check(lastChat() and lastChat():match("imported"), "Hinweis zur Übernahme im Chat")
+check(SETTINGS_REG and SETTINGS_REG.minimal and SETTINGS_REG.tooltips and CATEGORY_NAME == "MJ Talent Sequence", "Einstellungen beim Login registriert")
+wipe(ns:GetSteps(1))
+
+-- Slash und AddOn-Menü öffnen die Einstellungen, bevor das Talentfenster je geladen war
+SlashCmdList.MJTALENTSEQUENCE("")
+check(LOG[#LOG] == "OPEN_SETTINGS 42", "/mjts öffnet Einstellungen")
+MJTalentSequence_OnAddonCompartmentClick()
+check(LOG[#LOG] == "OPEN_SETTINGS 42", "AddOn-Menü öffnet Einstellungen")
+SlashCmdList.MJTALENTSEQUENCE("check")
+check(lastChat():match("Open the talent window"), "/mjts check ohne Talentfenster gibt Hinweis")
+
+LoadPlayerSpells()
+check(ns.bar and MJTalentSequenceBar and MJTalentSequenceSide, "Leiste am Talentfenster angelegt")
+local tf = PlayerSpellsFrame.TalentsFrame
+local Rec = ns.Recorder
+Rec:Start()
+check(not Rec:IsRecording() and lastErr():match("Open the talent window"), "Aufnahme bei geschlossenem Fenster abgelehnt")
+
+tf:Show(); Flush()
+check(MJTalentSequenceBar:IsShown(), "Leiste sichtbar")
+check(MJTalentSequenceBar.Empty:IsShown(), "Leerer Zustand zeigt Hinweis")
+
+local function click(id) Rec:Add(id) end
+local function state(id) local o = FIND_OVERLAY(id); return o and o.state, o end
+
+-- Aufnahme
+MJTalentSequenceBar.RecordButton:GetScript("OnClick")(MJTalentSequenceBar.RecordButton, "LeftButton")
+check(Rec:IsRecording(), "Aufnahme läuft")
+check(MJTalentSequenceBar.RecTint:IsShown(), "Rote Tönung während Aufnahme")
+
+-- Darstellung im Baum: gesperrt = ausgegraut, wählbar = grün
+local st, o = state(103)
+check(st == "locked" and o.Icon._desat and o.Dim:IsShown() and o.Dim._alpha == 0.7 and o.Border._atlas == "talents-node-square-locked",
+	"Reihe 2 ohne Punkte: ausgegraut mit Schloss-Rahmen (" .. tostring(st) .. ")")
+st, o = state(101)
+check(st == "selectable" and not o.Icon._desat and not o.Dim:IsShown() and o.Border._atlas == "talents-node-square-green" and o.Spend:GetText() == "0",
+	"Reihe 1: wählbar, farbig, grüne 0")
+check(state(114) == "locked", "114 vor 5 Punkten durch Schwelle gesperrt")
+check(tf.buttons[101].SpendText._alpha == 0 and tf.buttons[101].Glow._alpha == 0 and tf.gates[1]._alpha == 0,
+	"Echte Rangzahl, Leuchten und Schwellen-Kästchen während der Aufnahme ausgeblendet")
+
+click(103)
+check(lastErr() and lastErr():match("5 points in Assassination"), "Reihe 2 braucht 5 Punkte")
+check(#ns:GetSteps(1) == 0, "nichts eingetragen")
+for _ = 1, 5 do click(101) end
+st, o = state(101)
+check(st == "maxed" and o.Border._atlas == "talents-node-square-yellow" and o.Spend:GetText() == "5", "101 voll: gelb, 5")
+check(state(103) == "selectable", "Reihe 2 nach 5 Punkten wählbar")
+st, o = state(114)
+check(st == "disabled" and o.Icon._desat and o.Dim._alpha == 0.25 and o.Border._atlas == "talents-node-square-gray",
+	"114: Schwelle erfüllt, aber Voraussetzung fehlt -> grau")
+click(101)
+check(lastErr():match("max rank"), "Maximalrang greift")
+click(114)
+check(lastErr():match("Requires Spell11300 at max rank"), "Voraussetzung 113 fehlt")
+click(104); click(104)
+check(state(104) == "selectable" and FIND_OVERLAY(104).Spend:GetText() == "2", "104 teilweise: wählbar, 2")
+click(104)
+check(#ns:GetSteps(1) == 8, "8 Schritte")
+check(state(105) == "locked", "Reihe 3 bei 8 Punkten gesperrt")
+click(105)
+check(lastErr():match("10 points"), "Reihe 3 braucht 10")
+click(102); click(102)
+check(state(105) == "selectable", "Reihe 3 bei 10 Punkten wählbar")
+click(107)
+check(lastErr():match("20 points"), "Reihe 5 braucht 20")
+Rec:Undo()
+check(#ns:GetSteps(1) == 9, "Undo entfernt letzten Schritt")
+check(state(105) == "locked", "Nach Undo Reihe 3 wieder gesperrt")
+check(state(201) == "selectable" and state(203) == "locked", "Andere Bäume eigene Schwellen")
+
+-- Esc beendet
+RunScript(Rec.keyFrame, "OnKeyDown", "A")
+check(Rec:IsRecording() and Rec.keyFrame._propagate == true, "Andere Tasten gehen weiter ans Spiel")
+RunScript(Rec.keyFrame, "OnKeyDown", "ESCAPE")
+check(not Rec:IsRecording() and Rec.keyFrame._propagate == false, "Esc beendet Aufnahme und wird abgefangen")
+check(FIND_OVERLAY(101) == nil, "Klickflächen entfernt")
+check(tf.buttons[101].SpendText._alpha == 1 and tf.buttons[101].spendTextShadows[2]._alpha == 1 and tf.gates[2]._alpha == 1,
+	"Blizzard-Teile nach der Aufnahme wiederhergestellt")
+check(lastChat():match("saved: 9/51"), "Chat-Meldung mit Punktzahl")
+Flush()
+check(ns.bar.slots[1].group.isNext and ns.bar.slots[1].group.first == 1, "Nächstes Talent: erste Gruppe")
+
+-- Fortschritt: Charakter hat 101 x3 gelernt
+PURCHASED[101] = 3
+ns.bar:Refresh()
+local s1 = ns.bar.slots[1]
+check(s1.group.first == 1 and s1.group.last == 5 and not s1.group.done and s1.group.isNext, "Gruppe 10-14 ist nächste")
+check(s1.Label:GetText() == "10-14", "Label 10-14")
+check(ns.bar.treeGlow:IsShown(), "Nächstes Talent im Baum hervorgehoben")
+check(ns.bar.slots[1].Glow:IsShown(), "Leiste leuchtet bei freiem Punkt")
+UNSPENT = 0; ns.bar:Refresh()
+check(not ns.bar.treeGlow:IsShown(), "Kein Leuchten im Baum ohne freien Punkt")
+check(not ns.bar.slots[1].Glow:IsShown(), "Kein Leuchten in der Leiste ohne freien Punkt")
+UNSPENT = 1
+CAN_PURCHASE[101] = false; ns.bar:Refresh()
+check(not ns.bar.treeGlow:IsShown() and not ns.bar.slots[1].Glow:IsShown(), "Kein Leuchten, wenn das Spiel das Talent gerade nicht erlaubt")
+CAN_PURCHASE[101] = nil
+-- Einstieg mitten im Leveln: alles schon Gelernte ist erledigt, das nächste ist das erste fehlende
+PURCHASED = { [101] = 5, [104] = 3 }
+ns.bar:Refresh()
+check(ns.bar.slots[1].group.done and ns.bar.slots[2].group.done, "Bereits gelernte Talente als erledigt markiert")
+check(ns.bar.slots[3].group.first == 9 and ns.bar.slots[3].group.isNext and not ns.bar.slots[3].group.done, "Nächstes = erstes nicht gelerntes (102)")
+PURCHASED = { [101] = 3 }
+
+-- Gespeicherte Reihenfolge, die nach den Regeln nicht geht (z. B. nach einem Patch) -> rot markiert
+local saved = ns:GetSteps(1)
+local backup = {}
+for i, s in ipairs(saved) do backup[i] = s end
+table.insert(saved, 1, { node = 105, spell = 10500 })
+table.insert(saved, 2, { node = 999, spell = 99900 })
+ns.bar:Refresh()
+check(ns.bar.slots[1].group.invalid and ns.bar.slots[1].Border._atlas == "talents-node-square-red", "Unmöglicher Schritt rot markiert")
+check(ns.bar.slots[2].group.invalid and ns.bar.slots[2].group.invalid:match("no longer part"), "Unbekanntes Talent erkannt")
+check(ns.bar.slots[1].group.isNext and not ns.bar.slots[2].group.isNext, "Unbekanntes Talent wird nie das nächste")
+wipe(saved); for i, s in ipairs(backup) do saved[i] = s end
+ns.bar:Refresh()
+check(not ns.bar.slots[1].group.invalid, "Gültige Reihenfolge ohne Markierung")
+
+-- Minimal Footprint über die Einstellungsseite
+SetSetting("minimal", true); Flush()
+check(MJTalentSequenceSide:IsShown() and not MJTalentSequenceBar:IsShown(), "Kompakt: Seitenleiste statt voller Leiste")
+local side = ns.bar.sideSlots
+check(side[1]:IsShown() and side[1].group.first == 1 and side[1].group.isNext, "Kompakt: 1. Symbol = nächstes Talent")
+check(side[2]:IsShown() and side[2].group.first == 6, "Kompakt: 2. Symbol = das danach")
+Rec:Start()
+check(MJTalentSequenceBar:IsShown() and not MJTalentSequenceSide:IsShown(), "Aufnahme nutzt die volle Leiste")
+Rec:Stop()
+check(MJTalentSequenceSide:IsShown(), "Nach Aufnahme wieder kompakt")
+PURCHASED = { [101] = 5, [104] = 3, [102] = 1 }; ns.bar:Refresh()
+check(not side[1]:IsShown() and ns.bar.side.Done:IsShown(), "Alles gelernt: Häkchen statt Talenten")
+-- Menü schaltet über dieselbe Einstellung (Einstellungsseite bleibt synchron)
+ns.bar:OpenMenu(MJTalentSequenceBar.RecordButton)
+MENU["Minimal Footprint"].set()
+check(MJTalentSequenceDB.minimal == false and SETTINGS_REG.minimal:GetValue() == false, "Menü schaltet Kompakt-Modus aus")
+Flush()
+check(MJTalentSequenceBar:IsShown() and not MJTalentSequenceSide:IsShown(), "Wieder volle Leiste")
+PURCHASED = { [101] = 3 }; ns.bar:Refresh()
+
+-- Fortsetzen und bis 51 aufnehmen -> automatisches Ende
+Rec:Start()
+check(Rec:IsRecording(), "Fortsetzen")
+local order = { 102, 102, 102, 103, 103, 103, 103, 103, 105, 105, 105, 105, 105, 106, 106, 106, 106, 106, 107, 107, 107, 108, 108, 108, 108, 108 }
+for _, id in ipairs(order) do click(id) end
+click(109)
+check(#ns:GetSteps(1) == 36, "36 Punkte in Assassination (" .. #ns:GetSteps(1) .. ")")
+for _ = 1, 5 do click(201) end
+for _ = 1, 5 do click(202) end
+for _ = 1, 4 do click(203) end
+check(#ns:GetSteps(1) == 50, "50 Punkte")
+click(203)
+check(not Rec:IsRecording(), "Aufnahme endet automatisch beim 51. Punkt")
+check(#ns:GetSteps(1) == 51, "51 Punkte gespeichert")
+
+-- Voraussetzung Pfeil
+local m = ns.model
+local ok, err = ns.Model.CanAdd(m, { ranks = {}, groupPts = { [1] = 30 }, total = 30 }, 107)
+check(not ok and err:match("Requires Spell10400 at max rank"), "Voraussetzungs-Pfeil greift: " .. tostring(err))
+
+-- Schwelle kommt aus dem Spiel, nicht aus der Reihe (Vigor-Fall)
+check(m.nodes[111].need == 10, "Schwelle von Talent 111 = 10 aus Bedingung")
+local ok2, err2 = ns.Model.CanAdd(m, { ranks = {}, groupPts = { [1] = 9 }, total = 9 }, 111)
+check(not ok2 and err2:match("10 points in Assassination"), "9 Punkte reichen nicht")
+check(ns.Model.CanAdd(m, { ranks = {}, groupPts = { [1] = 10 }, total = 10 }, 111), "10 Punkte reichen für die unterste Reihe")
+check(m.gateScope == "group" and m.edgeRule == "max", "Classic-Regeln ohne Gegenbeweis")
+
+local lines = 0
+ns.Model.AddDebugLines(m, 111, { AddLine = function() lines = lines + 1 end, AddDoubleLine = function() lines = lines + 1 end }, ns.Model.Simulate(m, {}))
+check(lines >= 7, "Debug-Zeilen für Talent: " .. lines)
+
+-- Kalibrierung: Spiel zählt alle Bäume zusammen -> erkannt
+GATE_TOTAL = true
+PURCHASED = { [201] = 5 }
+local mt = ns.Model.Build(tf)
+check(mt.gateScope == "total", "Schwelle über alle Bäume erkannt")
+check(ns.Model.CanAdd(mt, { ranks = {}, groupPts = { [2] = 5 }, total = 5 }, 103), "Punkte in Combat zählen dann für Assassination")
+GATE_TOTAL = false
+-- Kalibrierung: Pfeil gilt schon mit einem Punkt -> erkannt
+EDGE_ANY = true
+PURCHASED = { [101] = 5, [113] = 1 }
+mt = ns.Model.Build(tf)
+check(mt.edgeRule == "any", "Pfeil mit einem Punkt erkannt")
+check(ns.Model.CanAdd(mt, { ranks = { [113] = 1 }, groupPts = { [1] = 6 }, total = 6 }, 114), "114 dann schon mit 113 auf 1 wählbar")
+EDGE_ANY = false
+mt = ns.Model.Build(tf)
+check(mt.edgeRule == "max", "Mit Gegenbeweis bleibt Maximalrang")
+
+-- /mjts check vergleicht mit dem Spiel
+PURCHASED = { [101] = 5, [113] = 2, [104] = 3 }
+SlashCmdList.MJTALENTSEQUENCE("check")
+check(lastChat():match("Rules match the game"), "Prüfung: Regeln stimmen (" .. lastChat() .. ")")
+MISREPORT[105] = true
+SlashCmdList.MJTALENTSEQUENCE("check")
+check(lastChat():match("differ") and lastChat():match("Spell10500"), "Prüfung meldet Abweichung mit Talentname")
+MISREPORT[105] = nil
+PURCHASED = { [101] = 3 }
+
+-- Vollständig -> Neu aufnehmen fragt nach
+Rec:Start()
+check(POPUP == "MJTALENTSEQUENCE_OVERWRITE" and not Rec:IsRecording(), "Überschreiben wird erfragt")
+AcceptPopup()
+check(Rec:IsRecording() and #ns:GetSteps(1) == 0, "Neue Aufnahme nach Bestätigung")
+
+-- Kampf beendet Aufnahme
+COMBAT = true
+FireEvent("PLAYER_REGEN_DISABLED")
+check(not Rec:IsRecording(), "Kampf beendet Aufnahme")
+Rec:Start()
+check(not Rec:IsRecording() and lastErr():match("combat"), "Start im Kampf abgelehnt")
+COMBAT = false
+
+-- Secondary Spec getrennt
+tf:SetTab(2); Flush()
+check(ns.bar:CurrentSpec() == 2 and #ns:GetSteps(2) == 0, "Secondary hat eigene Reihenfolge")
+Rec:Start(); click(301); Rec:Stop()
+check(#ns:GetSteps(2) == 1 and #ns:GetSteps(1) == 0, "Pro Spec gespeichert")
+NO_CONFIG[2] = true
+Rec:Start()
+check(not Rec:IsRecording() and lastErr():match("no talent tree"), "Spec ohne Talentbaum wird nicht aufgenommen")
+NO_CONFIG[2] = nil
+-- Tab-Wechsel während der Aufnahme beendet sie
+Rec:Start()
+tf:SetTab(1)
+check(not Rec:IsRecording(), "Tab-Wechsel beendet Aufnahme")
+tf:SetTab(2); Flush()
+
+-- Menü: Löschen (nur aktiv, wenn es etwas zu löschen gibt)
+ns.bar:OpenMenu(MJTalentSequenceBar.RecordButton)
+check(MENU["Clear sequence"].enabled, "Löschen aktiv")
+MENU["Clear sequence"].fn()
+check(POPUP == "MJTALENTSEQUENCE_CLEAR", "Löschen fragt nach")
+AcceptPopup()
+check(#ns:GetSteps(2) == 0, "Gelöscht")
+ns.bar:OpenMenu(MJTalentSequenceBar.RecordButton)
+check(not MENU["Clear sequence"].enabled, "Löschen deaktiviert bei leerer Reihenfolge")
+tf:SetTab(1); Flush()
+
+-- Fenster schließen beendet Aufnahme
+Rec:Start()
+tf:Hide()
+check(not Rec:IsRecording(), "Fenster zu beendet Aufnahme")
+
+-- Talent-Tooltip während der Aufnahme auch bei ausgeschalteten Tooltips
+MJTalentSequenceDB.tooltips = false
+tf:Show(); Flush(); Rec:Start()
+TT = {}
+GameTooltip = setmetatable({ NumLines = function() return TT.lines or 0 end, SetSpellByID = function(_, id) TT.spell = id; TT.lines = 1 end, SetText = function(_, t) TT.text = t; TT.lines = 1 end, Show = function() TT.shown = true end }, { __index = function() return function() end end })
+FIND_OVERLAY(101):GetScript("OnEnter")(FIND_OVERLAY(101))
+check(TT.shown and TT.spell == 10100, "Talent-Tooltip zeigt Name/Zauber trotz ausgeschalteter Tooltips")
+-- Klick über die Klickfläche (Links = Punkt, Rechts = zurück)
+FIND_OVERLAY(101):GetScript("OnClick")(FIND_OVERLAY(101), "LeftButton")
+check(#ns:GetSteps(1) == 1, "Linksklick auf Talent nimmt auf")
+FIND_OVERLAY(101):GetScript("OnClick")(FIND_OVERLAY(101), "RightButton")
+check(#ns:GetSteps(1) == 0, "Rechtsklick auf Talent nimmt zurück")
+Rec:Stop()
+MJTalentSequenceDB.tooltips = true
+
+-- Tooltip-Umschalter
+SHIFT = true
+ns:GetSteps(1)[1] = { node = 101, spell = 10100 }
+ns.bar:Refresh()
+local slotClick = ns.bar.slots[1]:GetScript("OnClick")
+slotClick(ns.bar.slots[1], "LeftButton")
+check(MJTalentSequenceDB.tooltips == false and SETTINGS_REG.tooltips:GetValue() == false, "Shift-Klick schaltet Tooltips aus")
+MJTalentSequenceBar.RecordButton:GetScript("OnClick")(MJTalentSequenceBar.RecordButton, "LeftButton")
+check(MJTalentSequenceDB.tooltips == true and not Rec:IsRecording(), "Shift-Klick auf Aufnahme-Knopf schaltet sie wieder ein")
+SHIFT = false
+
+-- Fehler im Lesen des Baums: Leiste verschwindet, Fehler wird genau einmal gemeldet
+local realBuild = ns.Model.Build
+ns.Model.Build = function() error("kaputt") end
+ns.bar:Refresh(); ns.bar:Refresh()
+check(not MJTalentSequenceBar:IsShown() and #ERRORS == 1, "Fehler isoliert und einmal gemeldet (" .. #ERRORS .. ")")
+ns.Model.Build = realBuild
+ns.bar:Refresh()
+check(MJTalentSequenceBar:IsShown(), "Leiste nach behobenem Fehler wieder da")
+
+-- Speicher: viele Aktualisierungen erzeugen keine neuen Klickflächen
+Rec:Start()
+local before = #ALL_BUTTONS
+for _ = 1, 30 do ns.bar:Refresh() end
+check(#ALL_BUTTONS == before, "Klickflächen werden wiederverwendet")
+Rec:Stop()

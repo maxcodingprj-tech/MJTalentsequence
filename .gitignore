@@ -1,0 +1,14 @@
+# Build-Ausgaben
+.release/
+build/
+*.zip
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc

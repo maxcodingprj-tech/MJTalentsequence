@@ -1,0 +1,657 @@
+local _, ns = ...
+local L = ns.L
+
+-- Leiste unter dem Talentfenster: Aufnahme-Button links, rechts die Talent-Reihenfolge.
+-- Gleiche Talente hintereinander werden zu einem Symbol zusammengefasst (z. B. Stufe 10–14).
+local Bar = {}
+ns.Bar = Bar
+
+local BAR_HEIGHT = 64
+local TRACK_LEFT = 50
+local REC_WIDTH = 30
+local SIDE_WIDTH = 58
+local BRONZE = { 0.62, 0.46, 0.27 }
+local BRONZE_DARK = { 0.24, 0.17, 0.09 }
+local REC_RED = { 0.85, 0.2, 0.12 }
+local SQUARE = {
+	gray = "talents-node-square-gray",
+	yellow = "talents-node-square-yellow",
+	green = "talents-node-square-green",
+	ghost = "talents-node-square-ghost",
+	glow = "talents-node-square-greenglow",
+	red = "talents-node-square-red",
+}
+local ICON_NATIVE = 36   -- Blizzards Talent-Icons sind 36 px, die Rahmen-Atlanten passen dazu
+
+local function SetScaledAtlas(tex, atlas, iconSize)
+	tex:SetAtlas(atlas)
+	local info = C_Texture.GetAtlasInfo(atlas)
+	if info and info.width then
+		local f = iconSize / ICON_NATIVE
+		tex:SetSize(info.width * f, info.height * f)
+	else
+		tex:SetSize(iconSize + 8, iconSize + 8)
+	end
+end
+
+local function Pulse(tex, from, to, duration)
+	local ag = tex:CreateAnimationGroup()
+	ag:SetLooping("BOUNCE")
+	local a = ag:CreateAnimation("Alpha")
+	a:SetFromAlpha(from)
+	a:SetToAlpha(to)
+	a:SetDuration(duration)
+	return ag
+end
+
+function Bar:CurrentSpec()
+	local tf = self.tf
+	local tab = tf and tf.GetTab and tf:GetTab()
+	if tab and tab == tf.secondarySpecTabID then return 2 end
+	return 1
+end
+
+---------------------------------------------------------------- Bausteine
+-- Hintergrund + Forever-Metallrahmen; die offene Seite „wächst“ aus dem Fensterrand
+local function DecoratePanel(f, hidePieces, custom)
+	local bg = f:CreateTexture(nil, "BACKGROUND")
+	bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT")
+	bg:SetHorizTile(true)
+	bg:SetVertTile(true)
+	bg:SetAllPoints()
+	bg:SetVertexColor(0.6, 0.6, 0.6)
+
+	local shade = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+	shade:SetAllPoints()
+	shade:SetColorTexture(0, 0, 0, 0.35)
+
+	f.RecTint = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+	f.RecTint:SetAllPoints()
+	f.RecTint:SetColorTexture(0.6, 0.05, 0.05, 0.18)
+	f.RecTint:Hide()
+
+	if custom then return end
+	local border = CreateFrame("Frame", nil, f, "NineSlicePanelTemplate")
+	NineSliceUtil.ApplyLayoutByName(border, "ButtonFrameTemplateNoPortrait")
+	border:SetFrameLevel(f:GetFrameLevel() + 4)
+	for _, piece in ipairs(hidePieces) do
+		if border[piece] then border[piece]:Hide() end
+	end
+end
+
+-- Rahmen der Seitenleiste aus Forevers Metallteilen: unten wie die Fensterkante, oben dieselbe
+-- Kante gespiegelt (die normale Oberkante hat einen dicken Titelbalken), rechts offen – die
+-- Kanten enden unter dem Fensterrand.
+local function Piece(owner, atlas, flipV, tileH, tileV)
+	local t = owner:CreateTexture(nil, "OVERLAY")
+	if flipV then t:SetTexCoord(0, 1, 1, 0) end   -- wie NineSlice: Koordinaten vor dem Atlas setzen
+	t:SetAtlas(atlas, true)
+	if tileH then t:SetHorizTile(true) end
+	if tileV then t:SetVertTile(true) end
+	return t
+end
+
+local function DecorateSideBorder(s)
+	-- Alles rechts der linken Fensterkante wird abgeschnitten, damit nichts ins Talentfenster ragt
+	local clip = CreateFrame("Frame", nil, s)
+	clip:SetPoint("TOPLEFT", s, "TOPLEFT", -20, 20)
+	clip:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", -20, -20)
+	clip:SetPoint("RIGHT", PlayerSpellsFrame, "LEFT", 4, 0)
+	clip:SetClipsChildren(true)
+	clip:SetFrameLevel(s:GetFrameLevel() + 4)
+	local b = CreateFrame("Frame", nil, clip)
+	b:SetAllPoints(s)
+	b:SetFrameLevel(clip:GetFrameLevel())
+	local tl = Piece(b, "UI-Frame-Metal-CornerBottomLeft", true)
+	tl:SetPoint("TOPLEFT", -8, 8)
+	local bl = Piece(b, "UI-Frame-Metal-CornerBottomLeft")
+	bl:SetPoint("BOTTOMLEFT", -8, -8)
+	local left = Piece(b, "!UI-Frame-Metal-EdgeLeft", false, false, true)
+	left:SetPoint("TOPLEFT", tl, "BOTTOMLEFT")
+	left:SetPoint("BOTTOMLEFT", bl, "TOPLEFT")
+	local top = Piece(b, "_UI-Frame-Metal-EdgeBottom", true, true)
+	top:SetPoint("TOPLEFT", tl, "TOPRIGHT")
+	top:SetPoint("TOPRIGHT", s, "TOPRIGHT", 0, 8)
+	local bottom = Piece(b, "_UI-Frame-Metal-EdgeBottom", false, true)
+	bottom:SetPoint("BOTTOMLEFT", bl, "BOTTOMRIGHT")
+	bottom:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, -8)
+end
+
+local function Circle(owner, layer, sub, size, color)
+	local tex = owner:CreateTexture(nil, layer, nil, sub)
+	tex:SetSize(size, size)
+	tex:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+	local mask = owner:CreateMaskTexture()
+	mask:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetAllPoints(tex)
+	tex:AddMaskTexture(mask)
+	return tex
+end
+
+-- Dezenter Bronze-Knopf; während der Aufnahme pulsiert er rot
+function Bar:CreateRecordButton(parent, anchor)
+	local rec = CreateFrame("Button", nil, parent)
+	rec:SetFrameLevel(parent:GetFrameLevel() + 2)
+	rec:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+	rec.Bg = rec:CreateTexture(nil, "BACKGROUND", nil, 3)
+	rec.Bg:SetAllPoints()
+	rec.Bg:SetColorTexture(0.08, 0.06, 0.05, 0.9)
+
+	rec.Ring = Circle(rec, "ARTWORK", 0, 15, BRONZE_DARK)
+	rec.Ring:SetPoint("CENTER", -1, 0)
+	rec.Dot = Circle(rec, "ARTWORK", 1, 9, BRONZE)
+	rec.Dot:SetPoint("CENTER", rec.Ring)
+	rec.DotAnim = Pulse(rec.Dot, 0.35, 1, 0.6)
+	rec.Hover = Circle(rec, "HIGHLIGHT", 0, 9, { 1, 0.85, 0.55, 0.45 })
+	rec.Hover:SetPoint("CENTER", rec.Ring)
+	rec.Hover:SetBlendMode("ADD")
+
+	rec:SetScript("OnClick", function(btn, mouse)
+		if mouse == "RightButton" then
+			Bar:OpenMenu(btn)
+		elseif IsShiftKeyDown() then
+			Bar:ToggleTooltips(btn)
+		else
+			ns.Recorder:Toggle()
+			GameTooltip:Hide()
+			if btn:IsMouseOver() then btn:GetScript("OnEnter")(btn) end
+		end
+	end)
+	rec:SetScript("OnEnter", function(btn)
+		if not ns.db.tooltips then return end
+		GameTooltip:SetOwner(btn, anchor or "ANCHOR_LEFT")
+		GameTooltip:SetText(ns.Recorder:IsRecording() and L.TOOLTIP_STOP or L.TOOLTIP_RECORD)
+		GameTooltip:AddLine(L.TOOLTIP_RECORD_HINT, 0.5, 0.5, 0.5)
+		GameTooltip:Show()
+	end)
+	rec:SetScript("OnLeave", GameTooltip_Hide)
+	return rec
+end
+
+function Bar:SetRecordState(rec, recording)
+	if recording then
+		rec.Dot:SetColorTexture(REC_RED[1], REC_RED[2], REC_RED[3])
+		rec.DotAnim:Play()
+	else
+		rec.DotAnim:Stop()
+		rec.Dot:SetAlpha(1)
+		rec.Dot:SetColorTexture(BRONZE[1], BRONZE[2], BRONZE[3])
+	end
+end
+
+---------------------------------------------------------------- Aufbau
+function Bar:Create(tf)
+	self.tf = tf
+	ns.bar = self
+
+	local f = CreateFrame("Frame", "MJTalentSequenceBar", tf)
+	self.frame = f
+	f:SetHeight(BAR_HEIGHT)
+	f:SetPoint("TOPLEFT", PlayerSpellsFrame, "BOTTOMLEFT", -4, -1)
+	f:SetPoint("TOPRIGHT", PlayerSpellsFrame, "BOTTOMRIGHT", -2, -1)
+	f:EnableMouse(true)
+
+	-- Forever-Metallrahmen; oben offen, damit die Leiste unter dem Fensterrand „herauswächst“
+	DecoratePanel(f, { "TopLeftCorner", "TopRightCorner", "TopEdge" })
+
+	-- Aufnahme-Button: senkrechter Streifen, der den linken Rahmen verbreitert
+	local rec = self:CreateRecordButton(f, "ANCHOR_LEFT")
+	f.RecordButton = rec
+	rec:SetPoint("TOPLEFT", 4, 0)
+	rec:SetPoint("BOTTOMLEFT", 4, 0)
+	rec:SetWidth(REC_WIDTH)
+	rec.Edge = rec:CreateTexture(nil, "ARTWORK")
+	rec.Edge:SetAtlas("!UI-Frame-Metal-EdgeLeft", true)
+	rec.Edge:SetVertTile(true)
+	rec.Edge:SetPoint("TOPLEFT", rec, "TOPRIGHT", -4, 0)
+	rec.Edge:SetPoint("BOTTOMLEFT", rec, "BOTTOMRIGHT", -4, 0)
+
+	-- Spur mit den Talent-Symbolen
+	local track = CreateFrame("Frame", nil, f)
+	f.Track = track
+	track:SetPoint("TOPLEFT", TRACK_LEFT, -9)
+	track:SetPoint("BOTTOMRIGHT", -16, 6)
+	track:SetFrameLevel(f:GetFrameLevel() + 3)
+
+	f.Empty = track:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+	f.Empty:SetJustifyH("LEFT")
+	f.Empty:SetWordWrap(true)
+
+	self.slots = {}
+	self:CreatePlaceholder()
+	self:CreateSidePanel()
+
+	-- Hervorhebung des nächsten Talents im Baum
+	self:CreateTreeGlow()
+
+	-- Aktualisieren
+	local function Queue() Bar:QueueRefresh() end
+	tf:HookScript("OnShow", Queue)
+	tf:HookScript("OnHide", function()
+		ns.Recorder:Stop()
+		Bar:HideTreeGlow()
+	end)
+	if tf.SetTab then
+		hooksecurefunc(tf, "SetTab", function()
+			if ns.Recorder:IsRecording() and ns.Recorder.spec ~= Bar:CurrentSpec() then
+				ns.Recorder:Stop()
+			end
+			Queue()
+		end)
+	end
+	if tf.LoadTalentTreeInternal then
+		hooksecurefunc(tf, "LoadTalentTreeInternal", Queue)
+	end
+	local function QueueIfShown() if tf:IsShown() then Queue() end end
+	ns:On("TRAIT_CONFIG_UPDATED", QueueIfShown)
+	ns:On("TRAIT_NODE_CHANGED", QueueIfShown)
+	ns:On("PLAYER_LEVEL_UP", QueueIfShown)
+
+	if tf:IsShown() then Queue() else f:Hide() end
+end
+
+function Bar:QueueRefresh()
+	if self.pending then return end
+	self.pending = true
+	C_Timer.After(0, function()
+		self.pending = false
+		self:Refresh()
+	end)
+end
+
+-- Neu zeichnen; ein Fehler versteckt nur die Leiste und wird einmal gemeldet, statt bei jedem Event
+-- erneut zu werfen
+function Bar:Refresh()
+	if not ns.SafeCall(self.RefreshInternal, self) then
+		self.frame:Hide()
+		self.side:Hide()
+		self:HideTreeGlow()
+		ns.Recorder:ReleaseOverlays()
+	end
+end
+
+---------------------------------------------------------------- Symbole
+local function SlotOnEnter(slot)
+	if not ns.db.tooltips or not slot.group then return end
+	local g = slot.group
+	GameTooltip:SetOwner(slot, slot:GetParent() == Bar.side and "ANCHOR_LEFT" or "ANCHOR_TOP")
+	if g.spell then
+		GameTooltip:SetSpellByID(g.spell)
+	else
+		GameTooltip:SetText(g.name or "?")
+	end
+	GameTooltip:AddLine(" ")
+	local l1, l2 = ns.LevelForStep(g.first), ns.LevelForStep(g.last)
+	local levels = l1 == l2 and L.LEVEL:format(l1) or L.LEVELS:format(l1, l2)
+	local ranks = g.rankFrom == g.rankTo and L.RANK:format(g.rankTo, g.maxRanks) or L.RANKS:format(g.rankFrom, g.rankTo, g.maxRanks)
+	GameTooltip:AddDoubleLine(levels, ranks, 1, 0.82, 0, 1, 1, 1)
+	if g.invalid then
+		GameTooltip:AddLine(L.STEP_INVALID, 1, 0.2, 0.2)
+		GameTooltip:AddLine(g.invalid, 1, 0.2, 0.2, true)
+	end
+	if g.isNext then
+		GameTooltip:AddLine(L.NEXT, 0.1, 1, 0.1)
+		if g.canPurchase == false and g.unspent > 0 then GameTooltip:AddLine(L.NOT_PURCHASABLE, 0.6, 0.6, 0.6, true) end
+	end
+	GameTooltip:AddLine(L.TOOLTIP_HINT, 0.5, 0.5, 0.5)
+	GameTooltip:Show()
+end
+
+function Bar:ToggleTooltips(owner)
+	ns.SetOption("tooltips", not ns.db.tooltips)
+	GameTooltip:Hide()
+	ns.Print(ns.db.tooltips and L.TOOLTIPS_ON or L.TOOLTIPS_OFF)
+	if ns.db.tooltips and owner:GetScript("OnEnter") then owner:GetScript("OnEnter")(owner) end
+end
+
+local function SlotOnClick(slot, mouse)
+	if mouse == "RightButton" then
+		if ns.Recorder:IsRecording() then ns.Recorder:Undo() end
+	elseif IsShiftKeyDown() then
+		Bar:ToggleTooltips(slot)
+	end
+end
+
+function Bar:AcquireSlot(pool, parent, i)
+	local slot = pool[i]
+	if slot then return slot end
+	slot = CreateFrame("Button", nil, parent)
+	slot:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	slot.Icon = slot:CreateTexture(nil, "ARTWORK")
+	slot.Icon:SetPoint("TOP")
+	slot.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	slot.Border = slot:CreateTexture(nil, "OVERLAY", nil, 1)
+	slot.Border:SetPoint("CENTER", slot.Icon)
+	slot.Glow = slot:CreateTexture(nil, "OVERLAY", nil, 2)
+	slot.Glow:SetPoint("CENTER", slot.Icon)
+	slot.Glow:SetBlendMode("ADD")
+	slot.GlowAnim = Pulse(slot.Glow, 0.3, 1, 0.8)
+	slot.Highlight = slot:CreateTexture(nil, "HIGHLIGHT")
+	slot.Highlight:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+	slot.Highlight:SetBlendMode("ADD")
+	slot.Highlight:SetAllPoints(slot.Icon)
+	slot.Label = slot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	slot.Label:SetPoint("TOP", slot.Icon, "BOTTOM", 0, -1)
+	slot:SetScript("OnEnter", SlotOnEnter)
+	slot:SetScript("OnLeave", GameTooltip_Hide)
+	slot:SetScript("OnClick", SlotOnClick)
+	pool[i] = slot
+	return slot
+end
+
+function Bar:StyleSlot(slot, g, icon, smallFont, unspent, recording)
+	slot.group = g
+	slot.Icon:SetSize(icon, icon)
+	slot.Icon:SetTexture(g.icon)
+	slot.Label:SetFontObject(smallFont and "SystemFont_Tiny" or "GameFontHighlightSmall")
+	local l1, l2 = ns.LevelForStep(g.first), ns.LevelForStep(g.last)
+	slot.Label:SetText(l1 == l2 and tostring(l1) or (l1 .. "-" .. l2))
+
+	local atlas = SQUARE.gray
+	if g.invalid and not g.done then
+		atlas = SQUARE.red
+	elseif g.done then
+		atlas = SQUARE.yellow
+	elseif g.isNext or recording then
+		atlas = SQUARE.green
+	end
+	SetScaledAtlas(slot.Border, atlas, icon)
+	slot.Icon:SetDesaturated(g.done)
+	slot.Icon:SetAlpha(g.done and 0.55 or 1)
+	slot.Label:SetTextColor(g.isNext and 0.1 or (g.done and 0.6 or 1), g.isNext and 1 or (g.done and 0.6 or 0.82), g.isNext and 0.1 or (g.done and 0.6 or 0))
+
+	if g.isNext and unspent > 0 and g.canPurchase ~= false then
+		SetScaledAtlas(slot.Glow, SQUARE.glow, icon)
+		slot.Glow:Show()
+		slot.GlowAnim:Play()
+	else
+		slot.GlowAnim:Stop()
+		slot.Glow:Hide()
+	end
+	slot:Show()
+end
+
+---------------------------------------------------------------- Kompakte Seitenleiste (Minimal Footprint)
+function Bar:CreateSidePanel()
+	local s = CreateFrame("Frame", "MJTalentSequenceSide", self.tf)
+	s:SetWidth(SIDE_WIDTH)
+	s:SetHeight(40)
+	s:SetPoint("TOPRIGHT", PlayerSpellsFrame, "TOPLEFT", 8, -120)
+	s:EnableMouse(true)
+	DecoratePanel(s, nil, true)
+	DecorateSideBorder(s)
+
+	local rec = self:CreateRecordButton(s, "ANCHOR_LEFT")
+	s.RecordButton = rec
+	rec:SetPoint("TOPLEFT", 6, -6)
+	rec:SetPoint("TOPRIGHT", -4, -6)
+	rec:SetHeight(24)
+
+	s.Divider = s:CreateTexture(nil, "ARTWORK")
+	s.Divider:SetColorTexture(BRONZE[1], BRONZE[2], BRONZE[3], 0.45)
+	s.Divider:SetHeight(1)
+	s.Divider:SetPoint("TOPLEFT", rec, "BOTTOMLEFT", 2, -2)
+	s.Divider:SetPoint("TOPRIGHT", rec, "BOTTOMRIGHT", -2, -2)
+
+	s.Done = s:CreateTexture(nil, "ARTWORK")
+	s.Done:SetAtlas("Talents-Checkmark-c60", true)
+
+	self.sideSlots = {}
+	s:Hide()
+	self.side = s
+end
+
+function Bar:RenderSide(groups, steps, nextIndex, unspent)
+	local s = self.side
+	local list = {}
+	if nextIndex then
+		for i, g in ipairs(groups) do
+			if g.isNext then
+				list[1], list[2] = g, groups[i + 1]
+				break
+			end
+		end
+	end
+
+	local icon, y = 30, -38
+	for k = 1, 2 do
+		local slot = self:AcquireSlot(self.sideSlots, s, k)
+		local g = list[k]
+		if g then
+			slot:ClearAllPoints()
+			slot:SetSize(SIDE_WIDTH - 10, icon + 14)
+			slot:SetPoint("TOP", 1, y)
+			self:StyleSlot(slot, g, icon, false, unspent, false)
+			y = y - (icon + 20)
+		else
+			slot.group = nil
+			slot:Hide()
+		end
+	end
+
+	-- Alles gelernt: Häkchen statt Talenten
+	if #steps > 0 and not nextIndex then
+		s.Done:ClearAllPoints()
+		s.Done:SetPoint("TOP", 1, y - 4)
+		s.Done:Show()
+		y = y - 26
+	else
+		s.Done:Hide()
+	end
+	s:SetHeight(-y + 4)
+end
+
+function Bar:CreatePlaceholder()
+	local p = CreateFrame("Frame", nil, self.frame.Track)
+	p.Border = p:CreateTexture(nil, "ARTWORK")
+	p.Border:SetPoint("TOP", 0, 4)
+	p.Anim = Pulse(p.Border, 0.25, 0.9, 0.7)
+	p.Label = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	p.Hint = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	p.Hint:SetJustifyH("LEFT")
+	p:Hide()
+	self.placeholder = p
+end
+
+---------------------------------------------------------------- Baum-Hervorhebung
+function Bar:CreateTreeGlow()
+	local g = CreateFrame("Frame")
+	g:Hide()
+	g.Tex = g:CreateTexture(nil, "OVERLAY")
+	g.Tex:SetAtlas(SQUARE.glow)
+	g.Tex:SetBlendMode("ADD")
+	g.Tex:SetVertexColor(1, 0.85, 0.35)
+	g.Tex:SetPoint("CENTER")
+	g.Anim = Pulse(g.Tex, 0.35, 1, 0.8)
+	self.treeGlow = g
+end
+
+function Bar:ShowTreeGlow(nodeID)
+	local btn = self.tf:GetTalentButtonByNodeID(nodeID)
+	local g = self.treeGlow
+	if not btn then return self:HideTreeGlow() end
+	g:SetParent(btn)
+	g:ClearAllPoints()
+	g:SetAllPoints(btn)
+	g:SetFrameLevel(btn:GetFrameLevel() + 5)
+	SetScaledAtlas(g.Tex, SQUARE.glow, (btn:GetWidth() or 40) * ICON_NATIVE / 40)
+	g:Show()
+	g.Anim:Play()
+end
+
+function Bar:HideTreeGlow()
+	local g = self.treeGlow
+	if g then
+		g.Anim:Stop()
+		g:Hide()
+	end
+end
+
+---------------------------------------------------------------- Menü
+function Bar:OpenMenu(owner)
+	local spec = ns.Recorder:IsRecording() and ns.Recorder.spec or self:CurrentSpec()
+	local hasSteps = #ns:GetSteps(spec) > 0
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle(ns.TITLE)
+		local clear = root:CreateButton(L.MENU_CLEAR, function() StaticPopup_Show("MJTALENTSEQUENCE_CLEAR") end)
+		if clear and clear.SetEnabled then clear:SetEnabled(hasSteps) end
+		root:CreateCheckbox(L.SETTING_MINIMAL,
+			function() return ns.db.minimal end,
+			function() ns.SetOption("minimal", not ns.db.minimal) end)
+		root:CreateCheckbox(L.MENU_TOOLTIPS,
+			function() return ns.db.tooltips end,
+			function() ns.SetOption("tooltips", not ns.db.tooltips) end)
+		root:CreateButton(L.MENU_SETTINGS, function() ns.OpenSettings() end)
+	end)
+end
+
+---------------------------------------------------------------- Zeichnen
+local function BuildGroups(m, steps, done, nextIndex, bad, unspent)
+	local groups, seen = {}, {}
+	local i = 1
+	while i <= #steps do
+		local node = steps[i].node
+		local j = i
+		while j < #steps and steps[j + 1].node == node do j = j + 1 end
+		local n = m and m.nodes[node]
+		local before = seen[node] or 0
+		seen[node] = before + (j - i + 1)
+		local allDone, invalid = true, nil
+		for k = i, j do
+			if not done[k] then allDone = false end
+			invalid = invalid or bad[k]
+		end
+		groups[#groups + 1] = {
+			first = i, last = j, node = node,
+			spell = steps[i].spell or (n and n.spellID),
+			icon = (n and n.icon) or (steps[i].spell and C_Spell.GetSpellTexture(steps[i].spell)) or 134400,
+			name = n and n.name,
+			maxRanks = n and n.maxRanks or seen[node],
+			rankFrom = before + 1, rankTo = seen[node],
+			done = allDone,
+			invalid = invalid,
+			isNext = nextIndex ~= nil and nextIndex >= i and nextIndex <= j,
+			canPurchase = n and n.canPurchase,
+			unspent = unspent,
+		}
+		i = j + 1
+	end
+	return groups
+end
+
+function Bar:RefreshInternal()
+	local f, tf = self.frame, self.tf
+	if not tf:IsShown() or (tf.IsInspecting and tf:IsInspecting()) then
+		f:Hide()
+		self.side:Hide()
+		self:HideTreeGlow()
+		ns.Recorder:ReleaseOverlays()
+		return
+	end
+
+	local m = ns.Model.Build(tf)
+	ns.model = m
+	local recording = ns.Recorder:IsRecording()
+	local steps = ns:GetSteps(recording and ns.Recorder.spec or self:CurrentSpec())
+
+	local done, nextIndex
+	if recording then
+		done, nextIndex = {}, nil
+	else
+		done, nextIndex = ns.Model.Progress(m, steps)
+	end
+	local unspent = ns.Model.UnspentPoints(m)
+	local groups = BuildGroups(m, steps, done, nextIndex, ns.Model.Validate(m, steps), unspent)
+
+	-- Aufnahme-Zustand
+	f.RecTint:SetShown(recording)
+	self:SetRecordState(f.RecordButton, recording)
+	self:SetRecordState(self.side.RecordButton, recording)
+
+	-- Minimal Footprint: kleine Seitenleiste; zum Aufnehmen immer die volle Leiste
+	if ns.db.minimal and not recording then
+		f:Hide()
+		self.side:Show()
+		self:RenderSide(groups, steps, nextIndex, unspent)
+	else
+		self.side:Hide()
+		f:Show()
+		self:RenderFull(groups, steps, recording, unspent)
+	end
+
+	-- Aufnahme-Overlays bzw. Hervorhebung im Baum
+	if recording then
+		self:HideTreeGlow()
+		ns.Recorder:SyncOverlays(tf, m, steps)
+	else
+		ns.Recorder:ReleaseOverlays()
+		local nextNode = nextIndex and m and m.nodes[steps[nextIndex].node]
+		if nextNode and unspent > 0 and nextNode.canPurchase ~= false and self:CurrentSpec() == ns.Recorder:ActiveSpec() then
+			self:ShowTreeGlow(nextNode.id)
+		else
+			self:HideTreeGlow()
+		end
+	end
+end
+
+function Bar:RenderFull(groups, steps, recording, unspent)
+	local f, tf = self.frame, self.tf
+	-- Raster
+	local trackWidth = f.Track:GetWidth()
+	if not trackWidth or trackWidth < 100 then trackWidth = (tf:GetWidth() or 1200) - TRACK_LEFT - 20 end
+	local count = #groups + (recording and 1 or 0)
+	local cell = math.floor(trackWidth / math.max(count, 1))
+	cell = math.max(18, math.min(cell, 46))
+	local icon = math.max(14, math.min(32, cell - 8))
+	local smallFont = icon < 24
+
+	for i, g in ipairs(groups) do
+		local slot = self:AcquireSlot(self.slots, f.Track, i)
+		slot:ClearAllPoints()
+		slot:SetSize(cell, icon + 14)
+		slot:SetPoint("TOPLEFT", (i - 1) * cell, 0)
+		self:StyleSlot(slot, g, icon, smallFont, unspent, recording)
+	end
+	for i = #groups + 1, #self.slots do
+		self.slots[i].group = nil
+		self.slots[i]:Hide()
+	end
+
+	-- Platzhalter für den nächsten Punkt während der Aufnahme
+	local p = self.placeholder
+	if recording and #steps < ns.MAX_POINTS then
+		local x = #groups * cell
+		p:ClearAllPoints()
+		p:SetPoint("TOPLEFT", x, 0)
+		p:SetSize(cell, icon + 14)
+		SetScaledAtlas(p.Border, SQUARE.ghost, icon)
+		p.Border:ClearAllPoints()
+		p.Border:SetPoint("CENTER", p, "TOP", 0, -icon / 2)
+		p.Label:SetFontObject(smallFont and "SystemFont_Tiny" or "GameFontNormalSmall")
+		p.Label:ClearAllPoints()
+		p.Label:SetPoint("TOP", p, "TOP", 0, -icon - 1)
+		p.Label:SetText(ns.LevelForStep(#steps + 1))
+		local hintWidth = trackWidth - x - cell - 8
+		p.Hint:ClearAllPoints()
+		p.Hint:SetPoint("LEFT", p, "TOPRIGHT", 8, -icon / 2)
+		p.Hint:SetWidth(math.max(hintWidth, 1))
+		p.Hint:SetText(#steps == 0 and L.EMPTY_RECORDING or (hintWidth > 160 and L.HINT_RECORDING or ""))
+		p:Show()
+		p.Anim:Play()
+	else
+		p.Anim:Stop()
+		p:Hide()
+	end
+
+	-- Leerer Zustand
+	if #steps == 0 and not recording then
+		f.Empty:ClearAllPoints()
+		f.Empty:SetPoint("LEFT", f.Track, "LEFT", 0, 0)
+		f.Empty:SetWidth(trackWidth)
+		f.Empty:SetText(L.EMPTY)
+		f.Empty:Show()
+	else
+		f.Empty:Hide()
+	end
+end

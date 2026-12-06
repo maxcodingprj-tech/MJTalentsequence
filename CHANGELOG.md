@@ -1,0 +1,30 @@
+# MJ Talent Sequence
+
+## 1.0.0 (06.12.2026)
+
+First public release (formerly MJTalentPath).
+
+- Renamed to **MJ Talent Sequence** (`/mjts`). Sequences from MJTalentPath are imported once automatically
+  while the old MJTalentPath folder is still installed.
+- Recording now shows the planned state in the talent tree the way the game would: talents locked by a tier
+  requirement are greyed out with the lock border, missing prerequisites are grey, available talents green,
+  maxed talents gold. The real rank numbers, glows and tier boxes are hidden while recording and restored after.
+- Fixed: the settings page and `/mjts` did nothing (settings were never registered).
+- The bar and the settings page now always agree (menu, Shift-click and settings use the same setting).
+- Rules are calibrated against your character: whether tier requirements count per tree or across all trees,
+  and whether a prerequisite needs max rank, is read from the game instead of assumed.
+- New `/mjts check` compares the rules with the game for your character.
+- Saved sequences are checked against the current tree: impossible steps are marked red with the reason,
+  talents that no longer exist are skipped.
+- The next talent only glows when the game actually lets you learn it.
+- "Clear sequence" is disabled when there is nothing to clear; recording is refused when the talent window
+  is closed or the specialization has no talent tree yet.
+- Entry in the AddOn menu (minimap), own addon icon in the AddOn list.
+- Errors in the UI are isolated: the bar hides and the error is reported once instead of on every event.
+- Fewer event registrations while not recording.
+
+## Vorgänger MJTalentPath (privat)
+
+- 1.1: senkrechter Aufnahme-Knopf, Schwellen aus Spieldaten (Vigor-Fix), farbige Icons beim Aufnehmen,
+  Leuchten nur bei freiem Punkt, Minimal Footprint, Bronze-Knopf.
+- 1.0: erste Version.

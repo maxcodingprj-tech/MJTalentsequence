@@ -1,0 +1,31 @@
+# Baut beim Push eines Versions-Tags (z. B. v1.0.0) das Addon-ZIP mit dem BigWigs-Packager,
+# legt ein GitHub-Release an und lädt es zu CurseForge hoch, sobald in der TOC
+# "## X-Curse-Project-ID" steht und das Secret CF_API_TOKEN gesetzt ist.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Smoke-Test
+        run: |
+          pip install lupa
+          python tests/run.py
+
+      - uses: BigWigsMods/packager@v2
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}

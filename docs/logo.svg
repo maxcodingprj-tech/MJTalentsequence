@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <!-- Gold mit Lichtkante oben links -->
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3D58C"/>
+      <stop offset="0.45" stop-color="#C99A45"/>
+      <stop offset="1" stop-color="#7E5622"/>
+    </linearGradient>
+    <linearGradient id="goldFlat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D9AE5C"/>
+      <stop offset="1" stop-color="#9C6E2E"/>
+    </linearGradient>
+    <linearGradient id="bronze" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9A774C"/>
+      <stop offset="1" stop-color="#4E2F14"/>
+    </linearGradient>
+    <radialGradient id="slate" cx="0.5" cy="0.45" r="0.7">
+      <stop offset="0" stop-color="#30271F"/>
+      <stop offset="0.7" stop-color="#1E1813"/>
+      <stop offset="1" stop-color="#130F0C"/>
+    </radialGradient>
+    <linearGradient id="socket" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#110E0C"/>
+      <stop offset="1" stop-color="#221D19"/>
+    </linearGradient>
+    <linearGradient id="learned" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E7C274"/>
+      <stop offset="0.55" stop-color="#B8863A"/>
+      <stop offset="1" stop-color="#835A24"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#F0C76A" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#F0C76A" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Rauten-Niete -->
+    <g id="rivet">
+      <path d="M0,-7 L7,0 L0,7 L-7,0 Z" fill="url(#gold)" stroke="#3A2410" stroke-width="1.5"/>
+      <path d="M0,-3 L3,0 L0,3 L-3,0 Z" fill="#5A3A18"/>
+    </g>
+
+    <!-- Eckbeschlag (oben links, wird gedreht) -->
+    <g id="corner">
+      <path d="M22,78 L22,34 Q22,22 34,22 L78,22 L78,32 L40,32 Q32,32 32,40 L32,78 Z"
+            fill="url(#gold)" stroke="#3A2410" stroke-width="2" stroke-linejoin="round"/>
+      <use href="#rivet" x="44" y="44"/>
+    </g>
+
+    <!-- Talentknoten -->
+    <g id="sock">
+      <rect x="-19" y="-19" width="38" height="38" rx="5" fill="url(#socket)" stroke="#5B4126" stroke-width="2.5"/>
+    </g>
+    <g id="done">
+      <rect x="-20" y="-20" width="40" height="40" rx="5" fill="url(#learned)" stroke="#3A2410" stroke-width="2.5"/>
+      <rect x="-12" y="-12" width="24" height="24" rx="3" fill="none" stroke="#6E4A1C" stroke-width="2.5"/>
+      <path d="M-13,-9 L-13,-13 L-9,-13" fill="none" stroke="#FFF1C8" stroke-opacity="0.7" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  </defs>
+
+  <!-- Grund -->
+  <rect x="8" y="8" width="384" height="384" rx="30" fill="url(#slate)"/>
+  <rect x="8" y="8" width="384" height="384" rx="30" fill="none" stroke="url(#bronze)" stroke-width="6"/>
+  <!-- Randleisten -->
+  <rect x="17" y="17" width="366" height="366" rx="22" fill="none" stroke="#120E0B" stroke-width="3"/>
+  <rect x="21" y="21" width="358" height="358" rx="19" fill="none" stroke="#6D512B" stroke-width="2" stroke-opacity="0.8"/>
+
+  <!-- Eckbeschläge -->
+  <use href="#corner"/>
+  <use href="#corner" transform="translate(400,0) scale(-1,1)"/>
+  <use href="#corner" transform="translate(0,400) scale(1,-1)"/>
+  <use href="#corner" transform="translate(400,400) scale(-1,-1)"/>
+
+  <!-- Ring aus 8 Segmenten (r = 148, Umfang ≈ 929.9, 8 × 116.2) -->
+  <circle cx="200" cy="200" r="148" fill="none" stroke="#120E0B" stroke-width="12"/>
+  <circle cx="200" cy="200" r="148" fill="none" stroke="url(#gold)" stroke-width="7"
+          stroke-dasharray="100.2 16" stroke-dashoffset="-8" transform="rotate(-90 200 200)"/>
+  <circle cx="200" cy="200" r="141" fill="none" stroke="#6D512B" stroke-width="1.5" stroke-opacity="0.7"/>
+  <!-- Nieten in den Lücken -->
+  <g>
+    <use href="#rivet" x="200" y="52"/>
+    <use href="#rivet" x="304.65" y="95.35"/>
+    <use href="#rivet" x="348" y="200"/>
+    <use href="#rivet" x="304.65" y="304.65"/>
+    <use href="#rivet" x="200" y="348"/>
+    <use href="#rivet" x="95.35" y="304.65"/>
+    <use href="#rivet" x="52" y="200"/>
+    <use href="#rivet" x="95.35" y="95.35"/>
+  </g>
+
+  <!-- Motiv: Talentraster 3×3 mit gelernter Reihenfolge -->
+  <g transform="translate(200,200) scale(1.12) translate(-200,-200)">
+  <!-- leere Plätze -->
+  <use href="#sock" x="200" y="138"/>
+  <use href="#sock" x="262" y="138"/>
+  <use href="#sock" x="262" y="200"/>
+  <use href="#sock" x="138" y="262"/>
+
+  <!-- Pfad: offenes Stück (gestrichelt) -->
+  <path d="M200,262 L262,262" fill="none" stroke="#8A6A40" stroke-width="5" stroke-dasharray="6 6" stroke-linecap="butt"/>
+  <!-- Pfad: gelernt -->
+  <path d="M138,138 L138,200 L200,200 L200,262" fill="none" stroke="#2A1A0B" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M138,138 L138,200 L200,200 L200,262" fill="none" stroke="url(#goldFlat)" stroke-width="7" stroke-linejoin="round"/>
+
+  <!-- gelernte Talente -->
+  <use href="#done" x="138" y="138"/>
+  <use href="#done" x="138" y="200"/>
+  <use href="#done" x="200" y="200"/>
+
+  <!-- nächstes Talent -->
+  <circle cx="200" cy="262" r="40" fill="url(#halo)"/>
+  <rect x="180" y="242" width="40" height="40" rx="5" fill="#1A1410" stroke="url(#gold)" stroke-width="4"/>
+  <path d="M200,252 L210,262 L200,272 L190,262 Z" fill="url(#gold)"/>
+
+  <!-- letztes Talent, noch offen -->
+  <rect x="243" y="243" width="38" height="38" rx="5" fill="url(#socket)" stroke="#8A6A40" stroke-width="2.5" stroke-dasharray="5 4"/>
+  </g>
+</svg>

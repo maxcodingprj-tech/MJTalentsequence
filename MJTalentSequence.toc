@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: MJ Talent Sequence
+## Notes: Record your talent order right in the talent window and follow it while levelling.
+## Notes-deDE: Talent-Reihenfolge direkt im Talentfenster aufnehmen und beim Leveln abarbeiten.
+## Author: Max
+## Version: @project-version@
+## Category: Class
+## Category-deDE: Klasse
+## IconTexture: Interface\AddOns\MJTalentSequence\Media\icon
+## AllowLoadGameType: forever
+## ExcludeLoadGameType: standard, classic
+## SavedVariables: MJTalentSequenceDB
+## SavedVariablesPerCharacter: MJTalentSequenceCharDB
+## OptionalDeps: MJTalentPath
+## AddonCompartmentFunc: MJTalentSequence_OnAddonCompartmentClick
+## X-License: MIT
+## X-Website: https://github.com/maxcodingprj-tech/MJTalentsequence
+
+Locales\enUS.lua
+Locales\deDE.lua [AllowLoadTextLocale deDE]
+Core\Init.lua
+Core\Model.lua
+UI\Recorder.lua
+UI\Bar.lua
+UI\Options.lua
