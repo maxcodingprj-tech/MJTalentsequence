@@ -5,7 +5,7 @@ local L = ns.L
 -- Aufnahme die Classic-Regeln – ausschließlich gegen die aufgenommenen Punkte, nie gegen das, was der
 -- Charakter schon gelernt hat:
 --   * Punkte-Schwelle im eigenen Baum, der höchste Wert aus drei unabhängigen Quellen:
---       a) Reihe × 5 (Reihe aus der Höhe der sichtbaren Buttons im Fenster; posY nur als Rückfall),
+--       a) Reihe × 5 (Reihe aus posY bzw. der Bildschirmhöhe; das Raster wird an exakten Spielwerten geeicht),
 --       b) exakt aus dem Spiel, solange die Reihe beim Charakter noch zu ist: Restmenge + echte Punkte im Baum,
 --       c) gemerkter Wert je Bedingung (accountweit), damit es auch bei schon offenen Reihen stimmt,
 --   * Voraussetzungen aus den Pfeilen (RequiredForAvailability = alle, SufficientForAvailability = eine),
@@ -150,45 +150,83 @@ function Model.Build(tf)
 	return m
 end
 
--- Reihe jedes Talents aus seiner Position: Abstand der Reihen = kleinste echte Lücke zwischen zwei Höhen im
--- ganzen Fenster (kleine Versätze innerhalb einer Reihe zählen nicht), Reihe 0 = oberste Reihe. So zählen auch
--- Reihen ohne Talent mit. Bildschirmhöhe und posY werden nie gemischt (verschiedene Maßstäbe).
-local function AssignRows(m)
-	local screen = 0
+-- Position jedes Talents für die Reihen: posY aus den Baumdaten (sauberes Raster), sonst die Bildschirmhöhe der
+-- sichtbaren Buttons. Beides wird nie gemischt (verschiedene Maßstäbe). Größer = weiter unten.
+local function PickRowY(m)
+	local withPosY, withScreen = 0, 0
 	for _, n in pairs(m.nodes) do
-		if n.shown and type(n.screenTop) == "number" then screen = screen + 1 end
+		if n.posY then withPosY = withPosY + 1 end
+		if n.shown and type(n.screenTop) == "number" then withScreen = withScreen + 1 end
 	end
-	m.rowSource = screen >= 2 and "screen" or "posY"
-	local ys = {}
+	m.rowSource = (withPosY >= 2 and "posY") or (withScreen >= 2 and "screen") or "none"
 	for _, n in pairs(m.nodes) do
-		if m.rowSource == "screen" then
+		if m.rowSource == "posY" then
+			n.rowY = n.posY
+		elseif m.rowSource == "screen" then
 			n.rowY = (n.shown and type(n.screenTop) == "number") and -n.screenTop or nil
 		else
-			n.rowY = n.posY
+			n.rowY = nil
 		end
-		if n.rowY then ys[#ys + 1] = n.rowY end
-	end
-	table.sort(ys)
-	local top = ys[1] or 0
-	local tolerance = ((ys[#ys] or 0) - top) * 0.03
-	local gap
-	for i = 2, #ys do
-		local d = ys[i] - ys[i - 1]
-		if d > tolerance and d > 0 and (not gap or d < gap) then gap = d end
-	end
-	for _, n in pairs(m.nodes) do
-		n.tier = (gap and n.rowY) and math.floor((n.rowY - top) / gap + 0.5) or nil
 	end
 end
 
+-- Raster (oberste Reihe + Reihenabstand) an exakten Schwellen aus dem Spiel eichen: zwei Talente mit
+-- verschiedener bekannter Schwelle genügen. Gilt nur, wenn alle bekannten Werte dazu passen.
+local function GridFromKnown(m, known)
+	local lo, hi
+	for _, k in ipairs(known) do
+		if not lo or k.need < lo.need then lo = k end
+		if not hi or k.need > hi.need then hi = k end
+	end
+	if not lo or hi.need == lo.need then return end
+	local gap = (hi.y - lo.y) / ((hi.need - lo.need) / POINTS_PER_TIER)
+	if not (gap > 0) then return end
+	local top = lo.y - (lo.need / POINTS_PER_TIER) * gap
+	local agree = 0
+	for _, k in ipairs(known) do
+		if math.floor((k.y - top) / gap + 0.5) * POINTS_PER_TIER == k.need then agree = agree + 1 end
+	end
+	if agree < #known then return end
+	return top, gap
+end
+
+-- Rückfall ohne exakte Werte: Raster aus den Positionen. Reihenabstand = kleinster Abstand, der mindestens
+-- halb so groß ist wie der typische (Median) – so stören weder Rundungsreste noch einzelne Ausreißer.
+local function GridFromPositions(m)
+	local ys = {}
+	for _, n in pairs(m.nodes) do
+		if n.rowY then ys[#ys + 1] = math.floor(n.rowY * 2 + 0.5) / 2 end
+	end
+	table.sort(ys)
+	local diffs = {}
+	for i = 2, #ys do
+		local d = ys[i] - ys[i - 1]
+		if d >= 1 then diffs[#diffs + 1] = d end
+	end
+	if #diffs == 0 then return end
+	table.sort(diffs)
+	local median = diffs[math.floor((#diffs + 1) / 2)]
+	local gap
+	for _, d in ipairs(diffs) do
+		if d >= median * 0.5 then gap = d break end
+	end
+	-- oberste Reihe: die oberste Position, die mindestens zwei Talente teilen (einzelne Ausreißer zählen nicht)
+	local counts = {}
+	for _, y in ipairs(ys) do
+		local key = math.floor(y / (gap * 0.25) + 0.5)
+		counts[key] = (counts[key] or 0) + 1
+	end
+	local top
+	for _, y in ipairs(ys) do
+		if counts[math.floor(y / (gap * 0.25) + 0.5)] >= 2 then top = y break end
+	end
+	return top or ys[1], gap
+end
+
 function Model.AssignTiers(m)
-	AssignRows(m)
+	PickRowY(m)
 	local spentGroup = Model.RealSpent(m)
 	local cache = ns.db and ns.db.gateCache
-	for _, n in pairs(m.nodes) do
-		n.needRow = (n.tier or 0) * POINTS_PER_TIER
-		n.need = n.needRow
-	end
 	for _, gc in ipairs(m.gateChecks) do
 		local c, n = gc.cond, gc.node
 		local rest = c.spentAmountRequired
@@ -204,10 +242,27 @@ function Model.AssignTiers(m)
 		local known = cache and c.condID and cache[c.condID]
 		if type(known) == "number" then n.needCache = math.max(n.needCache or 0, known) end
 	end
+
+	-- Raster eichen: exakte Werte aus dem Spiel (oder gemerkte) samt Position
+	local known = {}
 	for _, n in pairs(m.nodes) do
+		local exact = n.needGame or n.needCache
+		if exact and n.rowY then known[#known + 1] = { y = n.rowY, need = exact } end
+	end
+	local top, gap = GridFromKnown(m, known)
+	m.gridSource = top and "game" or nil
+	if not top then
+		top, gap = GridFromPositions(m)
+		m.gridSource = top and "positions" or "none"
+	end
+	for _, n in pairs(m.nodes) do
+		n.tier = (top and gap and n.rowY) and math.max(0, math.floor((n.rowY - top) / gap + 0.5)) or nil
+		n.needRow = (n.tier or 0) * POINTS_PER_TIER
 		n.need = math.max(n.needRow, n.needGame or 0, n.needCache or 0)
 	end
 end
+
+
 
 -- Gelernte Punkte pro Baum und gesamt laut Spiel
 function Model.RealSpent(m)
@@ -261,7 +316,7 @@ function Model.AddDebugLines(m, nodeID, tooltip, s)
 	L2("groupIDs", table.concat(n.groupIDs or {}, ", "))
 	L2("tree / tier / need", tostring(n.group) .. " / " .. tostring(n.tier) .. " / " .. n.need)
 	L2("need row / game / saved", n.needRow .. " / " .. tostring(n.needGame) .. " / " .. tostring(n.needCache))
-	L2("row " .. m.rowSource, ("%s (top %s, posY %s)"):format(tostring(n.rowY), tostring(n.screenTop), tostring(n.posY)))
+	L2("row " .. m.rowSource .. " / grid " .. tostring(m.gridSource), ("%s (top %s, posY %s)"):format(tostring(n.rowY), tostring(n.screenTop), tostring(n.posY)))
 	L2("recorded in group / total", (s.groupPts[n.group] or 0) .. " / " .. s.total)
 	L2("req / suff", table.concat(n.required, ",") .. " / " .. table.concat(n.sufficient, ","))
 	L2("game: canPurchase / edgesMet", tostring(n.canPurchase) .. " / " .. tostring(n.gameEdgesMet))

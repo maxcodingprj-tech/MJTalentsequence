@@ -195,14 +195,31 @@ ns.Model.AddDebugLines(m, 111, { AddLine = function() lines = lines + 1 end, Add
 check(lines >= 7, "Debug-Zeilen für Talent: " .. lines)
 
 -- Reihen: aus der Bildschirmposition, ohne posY (wie im echten Forever-Client beobachtet)
-check(m.rowSource == "screen", "Reihen aus der Position der Buttons")
+check(m.rowSource == "posY", "Reihen aus posY")
 NO_POSY = true
 local mp = ns.Model.Build(tf)
-check(mp.nodes[105].need == 10 and mp.nodes[111].need == 30 and mp.nodes[101].need == 0, "Ohne posY: Schwellen 0/10/30 aus der Bildschirmposition")
+check(mp.rowSource == "screen" and mp.nodes[105].need == 10 and mp.nodes[111].need == 30 and mp.nodes[101].need == 0, "Ohne posY: Schwellen 0/10/30 aus der Bildschirmposition")
 NO_POSY = nil; NO_SCREEN = true
 mp = ns.Model.Build(tf)
-check(mp.rowSource == "posY" and mp.nodes[105].need == 10 and mp.nodes[111].need == 30, "Ohne Bildschirmposition: Rückfall auf posY")
+check(mp.rowSource == "posY" and mp.nodes[105].need == 10 and mp.nodes[111].need == 30, "Ohne Bildschirmposition: posY")
 NO_SCREEN = nil
+-- Ingame 06.12.: ein Ausreißer-Button hat die Reihen-Erkennung ausgehebelt; Charakter hat 7 Punkte, Reihe 2
+-- ist also beim Charakter offen und es ist nichts gemerkt -> Raster an den exakten Spielwerten eichen
+wipe(MJTalentSequenceDB.gateCache)
+OUTLIER = true
+PURCHASED = { [101] = 5, [102] = 2 }
+mp = ns.Model.Build(tf)
+check(mp.gridSource == "game" and mp.nodes[103].need == 5 and mp.nodes[104].need == 5 and mp.nodes[203].need == 5,
+	"Reihe 2 = 5 auch wenn beim Charakter offen (Raster aus Spielwerten, trotz Ausreißer)")
+check(mp.nodes[105].need == 10 and mp.nodes[111].need == 30 and mp.nodes[101].need == 0, "Übrige Reihen 0/10/30")
+wipe(MJTalentSequenceDB.gateCache)
+NO_POSY = true
+PURCHASED = { [101] = 5, [102] = 5, [103] = 5, [105] = 5, [106] = 5, [107] = 3, [108] = 5, [109] = 1, [111] = 1,
+	[201] = 5, [202] = 5, [203] = 5, [301] = 5, [310] = 1 }   -- alles offen: keine Spielwerte, nur Positionen
+mp = ns.Model.Build(tf)
+check(mp.gridSource == "positions" and mp.nodes[103].need == 5 and mp.nodes[111].need == 30, "Ohne Spielwerte: Raster aus Positionen trotz Ausreißer")
+OUTLIER, NO_POSY = nil, nil
+PURCHASED = { [101] = 3 }
 check(mp.nodes[105].need == 10, "Unsichtbarer Button ohne Position stört die Reihen nicht")
 -- Weder Position noch posY: Schwelle aus dem Spiel (Restmenge + echte Punkte) und gemerkte Werte
 wipe(MJTalentSequenceDB.gateCache)

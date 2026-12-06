@@ -28,7 +28,11 @@ allein ist auf CurseForge schon ein Classic-Addon).
 - Regeln (Core/Model.lua), **nur gegen die aufgenommenen Punkte** (Bug 06.12.: echte Punkte wurden mitgezählt):
   - Schwelle im eigenen Baum = höchster Wert aus drei Quellen (Ingame 06.12.: nur über Positionen blieb alles offen –
     vermutlich weil versteckte Buttons ohne Position den Weg abgeschaltet haben):
-    a) Reihe × 5 aus der Bildschirmhöhe der **sichtbaren** Buttons (`btn:GetTop()`), sonst `posY`; nie gemischt,
+    a) Reihe × 5. Position aus `posY` (im Client vorhanden, Raster 600, oberste Reihe 2130 – Ingame-Tooltip 06.12.),
+       sonst Bildschirmhöhe der sichtbaren Buttons; nie gemischt. Das Raster (oberste Reihe + Abstand) wird an den
+       exakten/gemerkten Werten geeicht (zwei verschiedene Schwellen genügen, alle bekannten müssen passen); nur ohne
+       solche Werte geometrisch (Abstand ≥ halber Median, oberste Reihe = oberste Position mit ≥ 2 Talenten).
+       Die erste Version (kleinste Lücke, 3 % Toleranz) wurde im Spiel von einem Ausreißer-Button ausgehebelt.
     b) exakt aus dem Spiel bei noch geschlossener Reihe: Restmenge + echte Punkte im Baum (nur glatte 5er),
     c) gemerkt je Bedingung (`MJTalentSequenceDB.gateCache[condID]`, accountweit) – jede Reihe hat im Spiel eine eigene
        Bedingung (Jäger BM: 42818/42817/42816/…), so stimmt es auch bei schon offenen Reihen.
@@ -69,7 +73,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (116 Prüfungen, inkl. Locales-Vollständigkeit).
+  (119 Prüfungen, inkl. Locales-Vollständigkeit).
 - Ingame (BugSack offen):
   1. Login mit Stub → Chat-Hinweis „übernommen“, Leiste zeigt alte Reihenfolge.
   2. Neue Aufnahme auf einem Charakter mit schon vergebenen Punkten (Schwellen dürfen erst mit aufgenommenen Punkten
