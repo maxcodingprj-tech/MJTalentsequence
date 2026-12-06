@@ -159,7 +159,7 @@ C_Traits = {
 		local edges = {}
 		if t[4] then edges[1] = { targetNode = t[4], type = 3 } end
 		local need = t[2] * 5
-		return { ID = id, isVisible = true, groupIDs = { t[1] }, posY = 1200 + t[2] * 600 + (id % 3), maxRanks = t[3], ranksPurchased = PURCHASED[id] or 0,
+		return { ID = id, isVisible = true, groupIDs = { t[1] }, posY = NO_POSY and nil or (1200 + t[2] * 600 + (id % 3)), maxRanks = t[3], ranksPurchased = PURCHASED[id] or 0,
 			entryIDs = { id * 10 }, visibleEdges = edges, conditionIDs = need > 0 and { id * 1000 + need } or {},
 			canPurchaseRank = CAN_PURCHASE[id] ~= false, meetsEdgeRequirements = EdgesMetFor(id) }
 	end,
@@ -199,6 +199,9 @@ function LoadPlayerSpells()
 		b.spendTextShadows = { New("FontString", b), New("FontString", b) }
 		b.Glow = New("Texture", b)
 		function b:GetNodeID() return self.nodeID end
+		-- Bildschirmposition wie im Spiel: Reihen ~72 Einheiten auseinander, oberste Reihe oben
+		local tier = TREE[id][2]
+		function b:GetTop() if NO_SCREEN then return nil end return 900 - tier * 72 end
 		tf.buttons[id] = b
 	end
 	-- Schwellen-Kästchen wie Blizzards gatePool

@@ -194,6 +194,16 @@ local lines = 0
 ns.Model.AddDebugLines(m, 111, { AddLine = function() lines = lines + 1 end, AddDoubleLine = function() lines = lines + 1 end }, ns.Model.Simulate(m, {}))
 check(lines >= 7, "Debug-Zeilen für Talent: " .. lines)
 
+-- Reihen: aus der Bildschirmposition, ohne posY (wie im echten Forever-Client beobachtet)
+check(m.rowSource == "screen", "Reihen aus der Position der Buttons")
+NO_POSY = true
+local mp = ns.Model.Build(tf)
+check(mp.nodes[105].need == 10 and mp.nodes[111].need == 30 and mp.nodes[101].need == 0, "Ohne posY: Schwellen 0/10/30 aus der Bildschirmposition")
+NO_POSY = nil; NO_SCREEN = true
+mp = ns.Model.Build(tf)
+check(mp.rowSource == "posY" and mp.nodes[105].need == 10 and mp.nodes[111].need == 30, "Ohne Bildschirmposition: Rückfall auf posY")
+NO_SCREEN = nil
+
 -- Bug 06.12.: Charakter hat schon Punkte vergeben -> die Aufnahme darf sie nicht mitzählen
 PURCHASED = { [101] = 5, [102] = 4, [104] = 3, [105] = 5, [106] = 3 }   -- 20 Punkte im Baum
 local mr = ns.Model.Build(tf)

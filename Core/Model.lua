@@ -4,7 +4,8 @@ local L = ns.L
 -- Liest den Talentbaum aus dem offenen Talentfenster (Forever nutzt C_Traits) und prüft bei der
 -- Aufnahme die Classic-Regeln – ausschließlich gegen die aufgenommenen Punkte, nie gegen das, was der
 -- Charakter schon gelernt hat:
---   * Punkte-Schwelle = Reihe im Baum × 5 (Reihe aus der Position posY, wie im Talentfenster),
+--   * Punkte-Schwelle = Reihe im Baum × 5 (Reihe aus der Höhe des Buttons im Talentfenster, wie man sie
+--     sieht; posY aus den Baumdaten nur als Rückfall),
 --   * Voraussetzungen aus den Pfeilen (RequiredForAvailability = alle, SufficientForAvailability = eine),
 --     Quelle jeweils auf Maximalrang,
 --   * max. Rang und 51 Punkte gesamt.
@@ -103,7 +104,8 @@ function Model.Build(tf)
 				conds = { info.conditionIDs, entryConds },
 				maxRanks = info.maxRanks,
 				ranks = info.ranksPurchased or 0,
-				posY = type(info.posY) == "number" and info.posY or 0,
+				posY = type(info.posY) == "number" and info.posY or nil,
+				screenTop = btn.GetTop and btn:GetTop() or nil,
 				need = 0,
 				spellID = spellID,
 				icon = icon or 134400,
@@ -148,8 +150,17 @@ end
 -- posY im ganzen Fenster (kleine Versätze innerhalb einer Reihe zählen nicht), Reihe 0 = oberste Reihe.
 -- So zählen auch Reihen ohne Talent mit.
 function Model.AssignTiers(m)
+	-- Höhe im Fenster (nach unten wachsend); nur wenn alle Buttons eine Position haben
+	local useScreen = next(m.nodes) ~= nil
+	for _, n in pairs(m.nodes) do
+		if type(n.screenTop) ~= "number" then useScreen = false break end
+	end
+	m.rowSource = useScreen and "screen" or "posY"
+	for _, n in pairs(m.nodes) do
+		if useScreen then n.rowY = -n.screenTop else n.rowY = n.posY or 0 end
+	end
 	local ys = {}
-	for _, n in pairs(m.nodes) do ys[#ys + 1] = n.posY end
+	for _, n in pairs(m.nodes) do ys[#ys + 1] = n.rowY end
 	table.sort(ys)
 	local top = ys[1] or 0
 	local tolerance = ((ys[#ys] or 0) - top) * 0.03
@@ -159,7 +170,7 @@ function Model.AssignTiers(m)
 		if d > tolerance and d > 0 and (not gap or d < gap) then gap = d end
 	end
 	for _, n in pairs(m.nodes) do
-		local tier = gap and math.floor((n.posY - top) / gap + 0.5) or 0
+		local tier = gap and math.floor((n.rowY - top) / gap + 0.5) or 0
 		n.tier = tier
 		n.need = tier * POINTS_PER_TIER
 	end
@@ -215,7 +226,7 @@ function Model.AddDebugLines(m, nodeID, tooltip, s)
 	tooltip:AddLine(" ")
 	L2("nodeID", nodeID)
 	L2("groupIDs", table.concat(n.groupIDs or {}, ", "))
-	L2("tree group / tier / need", tostring(n.group) .. " / " .. tostring(n.tier) .. " / " .. n.need .. "  (posY " .. tostring(n.posY) .. ")")
+	L2("tree group / tier / need", tostring(n.group) .. " / " .. tostring(n.tier) .. " / " .. n.need .. "  (" .. m.rowSource .. " " .. tostring(n.rowY) .. ", posY " .. tostring(n.posY) .. ")")
 	L2("recorded in group / total", (s.groupPts[n.group] or 0) .. " / " .. s.total)
 	L2("req / suff", table.concat(n.required, ",") .. " / " .. table.concat(n.sufficient, ","))
 	L2("game: canPurchase / edgesMet", tostring(n.canPurchase) .. " / " .. tostring(n.gameEdgesMet))
