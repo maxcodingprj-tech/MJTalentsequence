@@ -129,6 +129,8 @@ local function InitDB()
 	for k, v in pairs(ns.DEFAULTS) do
 		if type(db[k]) ~= type(v) then db[k] = v end
 	end
+	-- Gemerkte Punkte-Schwellen je Spiel-Bedingung (condID -> Punkte), accountweit
+	if type(db.gateCache) ~= "table" then db.gateCache = {} end
 	db.version, c.version = 1, 1
 	MJTalentSequenceDB, MJTalentSequenceCharDB = db, c
 	ns.db, ns.cdb = db, c

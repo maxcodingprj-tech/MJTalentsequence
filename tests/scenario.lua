@@ -203,6 +203,21 @@ NO_POSY = nil; NO_SCREEN = true
 mp = ns.Model.Build(tf)
 check(mp.rowSource == "posY" and mp.nodes[105].need == 10 and mp.nodes[111].need == 30, "Ohne Bildschirmposition: Rückfall auf posY")
 NO_SCREEN = nil
+check(mp.nodes[105].need == 10, "Unsichtbarer Button ohne Position stört die Reihen nicht")
+-- Weder Position noch posY: Schwelle aus dem Spiel (Restmenge + echte Punkte) und gemerkte Werte
+wipe(MJTalentSequenceDB.gateCache)
+NO_POSY, NO_SCREEN = true, true
+PURCHASED = { [101] = 5, [102] = 2 }   -- 7 Punkte: Reihe 2 offen, ab Reihe 3 zu
+mp = ns.Model.Build(tf)
+check(mp.nodes[105].need == 10 and mp.nodes[107].need == 20 and mp.nodes[111].need == 30, "Ohne Positionen: offene Reihen exakt aus Restmenge + echten Punkten")
+check(mp.nodes[103].need == 0, "Schon erfüllte Reihe ohne gemerkten Wert unbekannt")
+PURCHASED = {}
+ns.Model.Build(tf)                       -- frischer Charakter: alle Reihen zu -> werden gemerkt
+PURCHASED = { [101] = 5, [102] = 2 }
+mp = ns.Model.Build(tf)
+check(mp.nodes[103].need == 5 and mp.nodes[105].need == 10, "Gemerkte Schwelle gilt auch für schon erfüllte Reihen")
+NO_POSY, NO_SCREEN = nil, nil
+PURCHASED = { [101] = 3 }
 
 -- Bug 06.12.: Charakter hat schon Punkte vergeben -> die Aufnahme darf sie nicht mitzählen
 PURCHASED = { [101] = 5, [102] = 4, [104] = 3, [105] = 5, [106] = 3 }   -- 20 Punkte im Baum

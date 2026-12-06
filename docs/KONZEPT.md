@@ -26,9 +26,13 @@ allein ist auf CurseForge schon ein Classic-Addon).
 - Rangstand: `ranksPurchased` (inkl. noch nicht übernommener Änderungen), freie Punkte:
   `GetTreeCurrencyInfo(configID, treeID, false)[1].quantity`.
 - Regeln (Core/Model.lua), **nur gegen die aufgenommenen Punkte** (Bug 06.12.: echte Punkte wurden mitgezählt):
-  - Schwelle = Reihe × 5 im eigenen Baum. Reihe aus der **Bildschirmhöhe der Buttons** (`btn:GetTop()`), weil `posY`
-    im Forever-Client nicht brauchbar ankam (Ingame 06.12.: alle Reihen offen); `posY` nur als Rückfall. Reihenabstand =
-    kleinste echte Lücke im ganzen Fenster (3 % der Höhe Toleranz), Reihe 0 = oben. Alt-Tooltip zeigt Quelle und Wert.
+  - Schwelle im eigenen Baum = höchster Wert aus drei Quellen (Ingame 06.12.: nur über Positionen blieb alles offen –
+    vermutlich weil versteckte Buttons ohne Position den Weg abgeschaltet haben):
+    a) Reihe × 5 aus der Bildschirmhöhe der **sichtbaren** Buttons (`btn:GetTop()`), sonst `posY`; nie gemischt,
+    b) exakt aus dem Spiel bei noch geschlossener Reihe: Restmenge + echte Punkte im Baum (nur glatte 5er),
+    c) gemerkt je Bedingung (`MJTalentSequenceDB.gateCache[condID]`, accountweit) – jede Reihe hat im Spiel eine eigene
+       Bedingung (Jäger BM: 42818/42817/42816/…), so stimmt es auch bei schon offenen Reihen.
+    Alt-Tooltip zeigt alle drei Werte und die Positionsquelle.
   - **`spentAmountRequired` ist die Restmenge** (`TALENT_FRAME_GATE_TOOLTIP_FORMAT` = „Spend %d more points to unlock
     this row“) und hängt vom echten Stand ab. Daraus kam der Fehler – und auch die frühere falsche Annahme
     „Vigor braucht nur 10“ (Vigor ist das 31-Punkte-Talent, Schwelle 30). Nur noch für `/mjts check`.
@@ -65,7 +69,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (112 Prüfungen, inkl. Locales-Vollständigkeit).
+  (116 Prüfungen, inkl. Locales-Vollständigkeit).
 - Ingame (BugSack offen):
   1. Login mit Stub → Chat-Hinweis „übernommen“, Leiste zeigt alte Reihenfolge.
   2. Neue Aufnahme auf einem Charakter mit schon vergebenen Punkten (Schwellen dürfen erst mit aufgenommenen Punkten

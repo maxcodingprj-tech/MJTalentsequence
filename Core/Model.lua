@@ -4,13 +4,16 @@ local L = ns.L
 -- Liest den Talentbaum aus dem offenen Talentfenster (Forever nutzt C_Traits) und prüft bei der
 -- Aufnahme die Classic-Regeln – ausschließlich gegen die aufgenommenen Punkte, nie gegen das, was der
 -- Charakter schon gelernt hat:
---   * Punkte-Schwelle = Reihe im Baum × 5 (Reihe aus der Höhe des Buttons im Talentfenster, wie man sie
---     sieht; posY aus den Baumdaten nur als Rückfall),
+--   * Punkte-Schwelle im eigenen Baum, der höchste Wert aus drei unabhängigen Quellen:
+--       a) Reihe × 5 (Reihe aus der Höhe der sichtbaren Buttons im Fenster; posY nur als Rückfall),
+--       b) exakt aus dem Spiel, solange die Reihe beim Charakter noch zu ist: Restmenge + echte Punkte im Baum,
+--       c) gemerkter Wert je Bedingung (accountweit), damit es auch bei schon offenen Reihen stimmt,
 --   * Voraussetzungen aus den Pfeilen (RequiredForAvailability = alle, SufficientForAvailability = eine),
 --     Quelle jeweils auf Maximalrang,
 --   * max. Rang und 51 Punkte gesamt.
--- Wichtig: spentAmountRequired der Spiel-Bedingungen ist die RESTMENGE („Spend %d more points…“) und
--- hängt damit vom echten Stand ab. Sie dient nur noch /mjts check zum Gegenprüfen.
+-- Wichtig: spentAmountRequired der Spiel-Bedingungen ist die RESTMENGE („Spend %d more points…“) und hängt
+-- vom echten Stand ab. Deshalb wird daraus immer erst die Gesamtschwelle berechnet; die Aufnahme selbst zählt
+-- danach nur ihre eigenen Punkte.
 local Model = {}
 ns.Model = Model
 
@@ -106,6 +109,7 @@ function Model.Build(tf)
 				ranks = info.ranksPurchased or 0,
 				posY = type(info.posY) == "number" and info.posY or nil,
 				screenTop = btn.GetTop and btn:GetTop() or nil,
+				shown = not btn.IsShown or btn:IsShown(),
 				need = 0,
 				spellID = spellID,
 				icon = icon or 134400,
@@ -146,21 +150,24 @@ function Model.Build(tf)
 	return m
 end
 
--- Reihe jedes Talents aus seiner Position: Abstand der Reihen = kleinste echte Lücke zwischen zwei
--- posY im ganzen Fenster (kleine Versätze innerhalb einer Reihe zählen nicht), Reihe 0 = oberste Reihe.
--- So zählen auch Reihen ohne Talent mit.
-function Model.AssignTiers(m)
-	-- Höhe im Fenster (nach unten wachsend); nur wenn alle Buttons eine Position haben
-	local useScreen = next(m.nodes) ~= nil
+-- Reihe jedes Talents aus seiner Position: Abstand der Reihen = kleinste echte Lücke zwischen zwei Höhen im
+-- ganzen Fenster (kleine Versätze innerhalb einer Reihe zählen nicht), Reihe 0 = oberste Reihe. So zählen auch
+-- Reihen ohne Talent mit. Bildschirmhöhe und posY werden nie gemischt (verschiedene Maßstäbe).
+local function AssignRows(m)
+	local screen = 0
 	for _, n in pairs(m.nodes) do
-		if type(n.screenTop) ~= "number" then useScreen = false break end
+		if n.shown and type(n.screenTop) == "number" then screen = screen + 1 end
 	end
-	m.rowSource = useScreen and "screen" or "posY"
-	for _, n in pairs(m.nodes) do
-		if useScreen then n.rowY = -n.screenTop else n.rowY = n.posY or 0 end
-	end
+	m.rowSource = screen >= 2 and "screen" or "posY"
 	local ys = {}
-	for _, n in pairs(m.nodes) do ys[#ys + 1] = n.rowY end
+	for _, n in pairs(m.nodes) do
+		if m.rowSource == "screen" then
+			n.rowY = (n.shown and type(n.screenTop) == "number") and -n.screenTop or nil
+		else
+			n.rowY = n.posY
+		end
+		if n.rowY then ys[#ys + 1] = n.rowY end
+	end
 	table.sort(ys)
 	local top = ys[1] or 0
 	local tolerance = ((ys[#ys] or 0) - top) * 0.03
@@ -170,14 +177,40 @@ function Model.AssignTiers(m)
 		if d > tolerance and d > 0 and (not gap or d < gap) then gap = d end
 	end
 	for _, n in pairs(m.nodes) do
-		local tier = gap and math.floor((n.rowY - top) / gap + 0.5) or 0
-		n.tier = tier
-		n.need = tier * POINTS_PER_TIER
+		n.tier = (gap and n.rowY) and math.floor((n.rowY - top) / gap + 0.5) or nil
+	end
+end
+
+function Model.AssignTiers(m)
+	AssignRows(m)
+	local spentGroup = Model.RealSpent(m)
+	local cache = ns.db and ns.db.gateCache
+	for _, n in pairs(m.nodes) do
+		n.needRow = (n.tier or 0) * POINTS_PER_TIER
+		n.need = n.needRow
+	end
+	for _, gc in ipairs(m.gateChecks) do
+		local c, n = gc.cond, gc.node
+		local rest = c.spentAmountRequired
+		-- Reihe beim Charakter noch zu: Gesamtschwelle = Restmenge + echte Punkte im Baum (nur glatte 5er,
+		-- sonst passt etwas nicht zusammen und der Wert wird ignoriert)
+		if c.isMet == false and type(rest) == "number" and rest > 0 then
+			local exact = rest + (spentGroup[n.group] or 0)
+			if exact % POINTS_PER_TIER == 0 then
+				n.needGame = math.max(n.needGame or 0, exact)
+				if cache and c.condID then cache[c.condID] = exact end
+			end
+		end
+		local known = cache and c.condID and cache[c.condID]
+		if type(known) == "number" then n.needCache = math.max(n.needCache or 0, known) end
+	end
+	for _, n in pairs(m.nodes) do
+		n.need = math.max(n.needRow, n.needGame or 0, n.needCache or 0)
 	end
 end
 
 -- Gelernte Punkte pro Baum und gesamt laut Spiel
-local function RealSpent(m)
+function Model.RealSpent(m)
 	local spentGroup, spentTotal, ranks = {}, 0, {}
 	for id, n in pairs(m.nodes) do
 		spentGroup[n.group] = (spentGroup[n.group] or 0) + n.ranks
@@ -191,7 +224,7 @@ end
 function Model.Check(m)
 	local r = { gateOK = 0, gateAll = 0, edgeOK = 0, edgeAll = 0, bad = {} }
 	if not m then return r end
-	local spentGroup, _, ranks = RealSpent(m)
+	local spentGroup, _, ranks = Model.RealSpent(m)
 	-- Schwelle: erfüllt laut Spiel <=> genug Punkte im Baum; noch offen -> Restmenge muss genau passen
 	for _, gc in ipairs(m.gateChecks) do
 		local c, n = gc.cond, gc.node
@@ -226,7 +259,9 @@ function Model.AddDebugLines(m, nodeID, tooltip, s)
 	tooltip:AddLine(" ")
 	L2("nodeID", nodeID)
 	L2("groupIDs", table.concat(n.groupIDs or {}, ", "))
-	L2("tree group / tier / need", tostring(n.group) .. " / " .. tostring(n.tier) .. " / " .. n.need .. "  (" .. m.rowSource .. " " .. tostring(n.rowY) .. ", posY " .. tostring(n.posY) .. ")")
+	L2("tree / tier / need", tostring(n.group) .. " / " .. tostring(n.tier) .. " / " .. n.need)
+	L2("need row / game / saved", n.needRow .. " / " .. tostring(n.needGame) .. " / " .. tostring(n.needCache))
+	L2("row " .. m.rowSource, ("%s (top %s, posY %s)"):format(tostring(n.rowY), tostring(n.screenTop), tostring(n.posY)))
 	L2("recorded in group / total", (s.groupPts[n.group] or 0) .. " / " .. s.total)
 	L2("req / suff", table.concat(n.required, ",") .. " / " .. table.concat(n.sufficient, ","))
 	L2("game: canPurchase / edgesMet", tostring(n.canPurchase) .. " / " .. tostring(n.gameEdgesMet))

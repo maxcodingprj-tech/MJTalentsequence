@@ -128,6 +128,7 @@ TREE = {
 	[106] = { 1, 3, 5 }, [107] = { 1, 4, 3 }, [108] = { 1, 5, 5, 109 }, [109] = { 1, 6, 1 },
 	[111] = { 1, 6, 1 }, -- wie Vigor: unterste Reihe, 30 Punkte
 	[113] = { 1, 0, 2, 114 }, [114] = { 1, 1, 1 }, -- Voraussetzung ohne Schwellen-Problem
+	[120] = { 1, 2, 1 }, -- unsichtbarer Button ohne Position (wie im Forever-Client)
 	[201] = { 2, 0, 5 }, [202] = { 2, 0, 5 }, [203] = { 2, 1, 5 }, [210] = { 2, 6, 1 },
 	[301] = { 3, 0, 5 }, [310] = { 3, 6, 1 },
 }
@@ -159,7 +160,7 @@ C_Traits = {
 		local edges = {}
 		if t[4] then edges[1] = { targetNode = t[4], type = 3 } end
 		local need = t[2] * 5
-		return { ID = id, isVisible = true, groupIDs = { t[1] }, posY = NO_POSY and nil or (1200 + t[2] * 600 + (id % 3)), maxRanks = t[3], ranksPurchased = PURCHASED[id] or 0,
+		return { ID = id, isVisible = true, groupIDs = { t[1] }, posY = (not NO_POSY) and (1200 + t[2] * 600 + (id % 3)) or nil, maxRanks = t[3], ranksPurchased = PURCHASED[id] or 0,
 			entryIDs = { id * 10 }, visibleEdges = edges, conditionIDs = need > 0 and { id * 1000 + need } or {},
 			canPurchaseRank = CAN_PURCHASE[id] ~= false, meetsEdgeRequirements = EdgesMetFor(id) }
 	end,
@@ -201,7 +202,8 @@ function LoadPlayerSpells()
 		function b:GetNodeID() return self.nodeID end
 		-- Bildschirmposition wie im Spiel: Reihen ~72 Einheiten auseinander, oberste Reihe oben
 		local tier = TREE[id][2]
-		function b:GetTop() if NO_SCREEN then return nil end return 900 - tier * 72 end
+		function b:GetTop() if NO_SCREEN or self.hiddenNode then return nil end return 900 - tier * 72 end
+		if id == 120 then b.hiddenNode = true; b._shown = false end
 		tf.buttons[id] = b
 	end
 	-- Schwellen-Kästchen wie Blizzards gatePool
