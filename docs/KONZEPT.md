@@ -84,7 +84,8 @@ allein ist auf CurseForge schon ein Classic-Addon).
   5. Secondary-Tab, Minimal Footprint, Einstellungsseite, AddOn-Menü, Kampf während Aufnahme.
 
 ## Stand
-- 1.0.0 (06.12.2026): Review + Umbenennung, Smoke-Test grün, Ingame-Test steht aus. Eigenes öffentliches Repo
+- 1.0.0 (06.12.2026): Review + Umbenennung, Ingame getestet (Schwellen, Kompakt-Modus), Smoke-Test grün.
+  Auf CurseForge freigegeben am 07.12.2026 (Projekt-ID 1856355). Eigenes öffentliches Repo
   `maxcodingprj-tech/MJTalentsequence` (MIT), Logo von Max (`docs/logo.svg`), daraus auch das Addon-Icon
   `Media/icon.tga`; Release per Tag `v*` über BigWigs-Packager.
 - Offen: Rahmen der Leiste passt noch nicht ganz zum Fenster-Rahmen; Idee für später: Export/Import als Text, um
