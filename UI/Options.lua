@@ -62,3 +62,103 @@ function ns.CheckRules()
 		ns.Print(L.CHECK_BAD:format(r.gateOK, r.gateAll, r.edgeOK, r.edgeAll, table.concat(names, ", ")))
 	end
 end
+
+---------------------------------------------------------------- Import aus dem Wowhead-Talentrechner
+local pendingImport
+
+local function PopupEditBox(popup)
+	return (popup.GetEditBox and popup:GetEditBox()) or popup.editBox or popup.EditBox
+end
+
+local function ApplyImport(steps, spec)
+	local target = ns:GetSteps(spec)
+	wipe(target)
+	for i, st in ipairs(steps) do target[i] = st end
+	ns.Print(L.IMPORTED:format(#steps, ns.MAX_POINTS))
+	if ns.bar then ns.bar:Refresh() end
+end
+
+function ns.DoImport(text)
+	local bar = ns.bar
+	if not bar or not bar.tf:IsShown() then
+		ns.Error(L.ERR_NOT_OPEN)
+		return
+	end
+	local parsed, err = ns.Model.ParseWowhead(text)
+	if not parsed then
+		ns.Error(err)
+		ns.Print(err)
+		return
+	end
+	local _, classToken = UnitClass("player")
+	if classToken and parsed.class ~= classToken:lower() then
+		ns.Error(L.IMPORT_WRONG_CLASS)
+		ns.Print(L.IMPORT_WRONG_CLASS)
+		return
+	end
+	ns.Recorder:Stop()
+	local spec = bar:CurrentSpec()
+	local steps
+	steps, err = ns.Model.ImportWowhead(ns.Model.Build(bar.tf), parsed)
+	if not steps then
+		ns.Error(err)
+		ns.Print(err)
+		return
+	end
+	if #ns:GetSteps(spec) > 0 then
+		pendingImport = { steps = steps, spec = spec }
+		StaticPopup_Show("MJTALENTSEQUENCE_IMPORT_REPLACE")
+	else
+		ApplyImport(steps, spec)
+	end
+end
+
+function ns.ShowImport()
+	if not ns.bar or not ns.bar.tf:IsShown() then
+		ns.Error(L.ERR_NOT_OPEN)
+		return
+	end
+	StaticPopup_Show("MJTALENTSEQUENCE_IMPORT")
+end
+
+StaticPopupDialogs.MJTALENTSEQUENCE_IMPORT = {
+	text = L.IMPORT_PROMPT,
+	button1 = L.BUTTON_IMPORT,
+	button2 = CANCEL,
+	hasEditBox = true,
+	editBoxWidth = 360,
+	maxLetters = 0,
+	OnShow = function(self)
+		local eb = PopupEditBox(self)
+		if eb then eb:SetText(""); eb:SetFocus() end
+	end,
+	OnAccept = function(self)
+		local eb = PopupEditBox(self)
+		ns.DoImport(eb and eb:GetText() or "")
+	end,
+	EditBoxOnEnterPressed = function(self)
+		local text = self:GetText()
+		self:GetParent():Hide()
+		ns.DoImport(text)
+	end,
+	EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
+
+StaticPopupDialogs.MJTALENTSEQUENCE_IMPORT_REPLACE = {
+	text = L.CONFIRM_IMPORT_REPLACE,
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function()
+		if pendingImport then ApplyImport(pendingImport.steps, pendingImport.spec) end
+		pendingImport = nil
+	end,
+	OnCancel = function() pendingImport = nil end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}

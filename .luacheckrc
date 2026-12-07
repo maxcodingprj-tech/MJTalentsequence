@@ -18,5 +18,5 @@ read_globals = {
 	"GameTooltip", "GameTooltip_Hide", "C_Timer", "C_Traits", "C_Spell", "C_Texture", "C_AddOns",
 	"C_SpecializationInfo", "C_EventUtils", "Enum", "EventUtil", "MenuUtil", "Settings", "NineSliceUtil",
 	"SOUNDKIT", "PlaySound", "StaticPopup_Show", "YES", "NO", "InCombatLockdown",
-	"IsShiftKeyDown", "IsAltKeyDown", "hooksecurefunc", "geterrorhandler", "wipe",
+	"IsShiftKeyDown", "UnitClass", "CANCEL", "IsAltKeyDown", "hooksecurefunc", "geterrorhandler", "wipe",
 }

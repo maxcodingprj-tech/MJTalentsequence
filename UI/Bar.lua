@@ -331,6 +331,9 @@ local function SlotOnEnter(slot)
 		GameTooltip:AddLine(L.NEXT, 0.1, 1, 0.1)
 		if g.canPurchase == false and g.unspent > 0 then GameTooltip:AddLine(L.NOT_PURCHASABLE, 0.6, 0.6, 0.6, true) end
 	end
+	if ns.Recorder:IsRecording() then
+		GameTooltip:AddLine(L.SLOT_EDIT_HINT, 0.5, 0.5, 0.5, true)
+	end
 	GameTooltip:AddLine(L.TOOLTIP_HINT, 0.5, 0.5, 0.5)
 	GameTooltip:Show()
 end
@@ -342,11 +345,19 @@ function Bar:ToggleTooltips(owner)
 	if ns.db.tooltips and owner:GetScript("OnEnter") then owner:GetScript("OnEnter")(owner) end
 end
 
+-- Während der Aufnahme: Linksklick setzt die Einfügemarke vor dieses Symbol (nochmal = Marke weg),
+-- Rechtsklick entfernt den letzten Punkt dieses Symbols. Shift-Linksklick schaltet immer die Tooltips.
 local function SlotOnClick(slot, mouse)
-	if mouse == "RightButton" then
-		if ns.Recorder:IsRecording() then ns.Recorder:Undo() end
-	elseif IsShiftKeyDown() then
+	local g = slot.group
+	if mouse == "LeftButton" and IsShiftKeyDown() then
 		Bar:ToggleTooltips(slot)
+	elseif g and ns.Recorder:IsRecording() and slot:GetParent() ~= Bar.side then
+		if mouse == "RightButton" then
+			ns.Recorder:RemoveAt(g.last)
+		else
+			ns.Recorder:SetCursor(ns.Recorder.cursor ~= g.first and g.first or nil)
+		end
+		if slot:IsMouseOver() and slot:IsShown() then SlotOnEnter(slot) end
 	end
 end
 
@@ -512,7 +523,19 @@ function Bar:RenderSide(groups, steps, nextIndex, unspent)
 end
 
 function Bar:CreatePlaceholder()
-	local p = CreateFrame("Frame", nil, self.frame.Track)
+	-- Einfügemarke: senkrechte, goldene Linie vor dem Symbol, an dem eingefügt wird
+	local track = self.frame.Track
+	local c = track:CreateTexture(nil, "OVERLAY", nil, 5)
+	c:SetColorTexture(1, 0.82, 0, 1)
+	c:SetWidth(3)
+	c:Hide()
+	self.cursorMark = c
+	c.Anim = Pulse(c, 0.4, 1, 0.6)
+
+	-- Platzhalter hinten: Klick = wieder hinten anhängen
+	local p = CreateFrame("Button", nil, track)
+	p:RegisterForClicks("LeftButtonUp")
+	p:SetScript("OnClick", function() ns.Recorder:SetCursor(nil) end)
 	p.Border = p:CreateTexture(nil, "ARTWORK")
 	p.Border:SetPoint("TOP", 0, 4)
 	p.Anim = Pulse(p.Border, 0.25, 0.9, 0.7)
@@ -565,6 +588,7 @@ function Bar:OpenMenu(owner)
 		root:CreateTitle(ns.TITLE)
 		local clear = root:CreateButton(L.MENU_CLEAR, function() StaticPopup_Show("MJTALENTSEQUENCE_CLEAR") end)
 		if clear and clear.SetEnabled then clear:SetEnabled(hasSteps) end
+		root:CreateButton(L.MENU_IMPORT, function() ns.ShowImport() end)
 		root:CreateCheckbox(L.SETTING_MINIMAL,
 			function() return ns.db.minimal end,
 			function() ns.SetOption("minimal", not ns.db.minimal) end)
@@ -675,12 +699,30 @@ function Bar:RenderFull(groups, steps, recording, unspent)
 	local icon = math.max(14, math.min(32, cell - 8))
 	local smallFont = icon < 24
 
+	local cursor = recording and ns.Recorder.cursor or nil
+	local cursorX
 	for i, g in ipairs(groups) do
 		local slot = self:AcquireSlot(self.slots, f.Track, i)
 		slot:ClearAllPoints()
 		slot:SetSize(cell, icon + 14)
 		slot:SetPoint("TOPLEFT", (i - 1) * cell, 0)
 		self:StyleSlot(slot, g, icon, smallFont, unspent, recording)
+		-- Symbole hinter der Marke rücken beim Einfügen nach hinten: etwas blasser
+		if cursor and g.first >= cursor then
+			slot.Icon:SetAlpha(0.55)
+			if g.first == cursor then cursorX = (i - 1) * cell end
+		end
+	end
+	local mark = self.cursorMark
+	if cursorX then
+		mark:ClearAllPoints()
+		mark:SetPoint("TOP", f.Track, "TOPLEFT", cursorX + 1, 3)
+		mark:SetHeight(icon + 6)
+		mark:Show()
+		mark.Anim:Play()
+	else
+		mark.Anim:Stop()
+		mark:Hide()
 	end
 	for i = #groups + 1, #self.slots do
 		self.slots[i].group = nil
@@ -689,7 +731,7 @@ function Bar:RenderFull(groups, steps, recording, unspent)
 
 	-- Platzhalter für den nächsten Punkt während der Aufnahme
 	local p = self.placeholder
-	if recording and #steps < ns.MAX_POINTS then
+	if recording and (#steps < ns.MAX_POINTS or cursor) then
 		local x = #groups * cell
 		p:ClearAllPoints()
 		p:SetPoint("TOPLEFT", x, 0)
@@ -700,12 +742,15 @@ function Bar:RenderFull(groups, steps, recording, unspent)
 		p.Label:SetFontObject(smallFont and "SystemFont_Tiny" or "GameFontNormalSmall")
 		p.Label:ClearAllPoints()
 		p.Label:SetPoint("TOP", p, "TOP", 0, -icon - 1)
-		p.Label:SetText(ns.LevelForStep(#steps + 1))
+		p.Label:SetText(cursor and "+" or ns.LevelForStep(#steps + 1))
+		p:SetAlpha(cursor and 0.6 or 1)
 		local hintWidth = trackWidth - x - cell - 8
 		p.Hint:ClearAllPoints()
 		p.Hint:SetPoint("LEFT", p, "TOPRIGHT", 8, -icon / 2)
 		p.Hint:SetWidth(math.max(hintWidth, 1))
-		p.Hint:SetText(#steps == 0 and L.EMPTY_RECORDING or (hintWidth > 160 and L.HINT_RECORDING or ""))
+		local hint = L.HINT_RECORDING
+		if cursor then hint = L.HINT_INSERT:format(ns.LevelForStep(cursor)) end
+		p.Hint:SetText(#steps == 0 and L.EMPTY_RECORDING or (hintWidth > 160 and hint or ""))
 		p:Show()
 		p.Anim:Play()
 	else

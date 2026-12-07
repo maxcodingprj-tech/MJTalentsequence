@@ -5,6 +5,9 @@ local L = ns.L
 -- vergeben wird. Jede Klickfläche zeichnet das Talent so, wie Blizzard es im aufgenommenen Zustand
 -- zeigen würde (wählbar grün, voll gelb, durch Punkte-Schwelle gesperrt ausgegraut mit Schloss-Rahmen,
 -- fehlende Voraussetzung grau). Esc beendet die Aufnahme, beim 51. Punkt endet sie von selbst.
+-- Bearbeiten: Eine Einfügemarke (cursor = Index des nächsten neuen Schritts) erlaubt, mitten in der
+-- Reihenfolge einzufügen; der Baum zeigt dann den Stand an der Marke. Ein kleines blaues Abzeichen zeigt den
+-- Rang, den der Charakter wirklich schon gelernt hat.
 local Rec = {}
 ns.Recorder = Rec
 
@@ -38,7 +41,9 @@ function Rec:Toggle()
 	if recording then self:Stop() else self:Start() end
 end
 
-function Rec:Start(overwrite)
+-- mode: nil = normal (bei vollständiger Reihenfolge wird gefragt), "edit" = vollständige Reihenfolge bearbeiten,
+-- "overwrite" = neu aufnehmen
+function Rec:Start(mode)
 	if recording then return end
 	local bar = ns.bar
 	if InCombatLockdown() then
@@ -55,15 +60,15 @@ function Rec:Start(overwrite)
 		return
 	end
 	local steps = ns:GetSteps(spec)
-	if #steps >= ns.MAX_POINTS then
-		if not overwrite then
-			StaticPopup_Show("MJTALENTSEQUENCE_OVERWRITE")
-			return
-		end
+	if mode == "overwrite" then
 		wipe(steps)
+	elseif #steps >= ns.MAX_POINTS and mode ~= "edit" then
+		StaticPopup_Show("MJTALENTSEQUENCE_OVERWRITE")
+		return
 	end
 	recording = true
 	self.spec = spec
+	self.cursor = nil
 	keyFrame:Show()
 	keyFrame:SetPropagateKeyboardInput(true)
 	modFrame:RegisterEvent("MODIFIER_STATE_CHANGED")
@@ -74,6 +79,7 @@ end
 function Rec:Stop()
 	if not recording then return end
 	recording = false
+	self.cursor = nil
 	keyFrame:Hide()
 	modFrame:UnregisterEvent("MODIFIER_STATE_CHANGED")
 	self:ReleaseOverlays()
@@ -84,28 +90,72 @@ function Rec:Stop()
 	if ns.bar then ns.bar:Refresh() end
 end
 
+-- Einfügemarke: Index, an dem der nächste Schritt eingefügt wird (nil = hinten anhängen)
+function Rec:SetCursor(index)
+	if not recording then return end
+	local steps = ns:GetSteps(self.spec)
+	if index and (index < 1 or index > #steps) then index = nil end
+	self.cursor = index
+	ns.bar:Refresh()
+end
+
 function Rec:Add(nodeID)
 	if not recording then return end
 	local m = ns.model
 	if not m then return end
 	local steps = ns:GetSteps(self.spec)
-	local ok, err = ns.Model.CanAdd(m, ns.Model.Simulate(m, steps), nodeID)
+	local pos = self.cursor
+	local ok, err
+	if pos then
+		ok, err = ns.Model.CanInsert(m, steps, pos, nodeID)
+	else
+		ok, err = ns.Model.CanAdd(m, ns.Model.Simulate(m, steps), nodeID)
+	end
 	if not ok then
 		if err then ns.Error(err) end
 		return
 	end
-	steps[#steps + 1] = { node = nodeID, spell = m.nodes[nodeID].spellID }
+	local step = { node = nodeID, spell = m.nodes[nodeID].spellID }
+	if pos then
+		table.insert(steps, pos, step)
+		self.cursor = pos + 1
+	else
+		steps[#steps + 1] = step
+	end
 	ns.Sound("UI_CLASS_TALENT_NODE_SPEND")
-	if #steps >= ns.MAX_POINTS then
+	if not pos and #steps >= ns.MAX_POINTS then
 		self:Stop()
 	else
 		ns.bar:Refresh()
 	end
 end
 
+-- Schritt i entfernen (nur wenn danach alle späteren Schritte noch möglich sind)
+function Rec:RemoveAt(i)
+	if not recording then return end
+	local m = ns.model
+	local steps = ns:GetSteps(self.spec)
+	if not steps[i] then return end
+	local ok, err = ns.Model.CanRemove(m, steps, i)
+	if not ok then
+		if err then ns.Error(err) end
+		return
+	end
+	table.remove(steps, i)
+	if self.cursor and self.cursor > i then self.cursor = self.cursor - 1 end
+	if self.cursor and self.cursor > #steps then self.cursor = nil end
+	ns.Sound("UI_CLASS_TALENT_NODE_REFUND")
+	ns.bar:Refresh()
+end
+
+-- Rechtsklick im Baum: den zuletzt hinzugefügten Schritt zurücknehmen (an der Marke: den davor)
 function Rec:Undo()
 	if not recording then return end
 	local steps = ns:GetSteps(self.spec)
+	if self.cursor then
+		if self.cursor > 1 then self:RemoveAt(self.cursor - 1) end
+		return
+	end
 	if #steps == 0 then return end
 	table.remove(steps)
 	ns.Sound("UI_CLASS_TALENT_NODE_REFUND")
@@ -152,13 +202,20 @@ local function OverlayOnEnter(o)
 	local m = ns.model
 	local n = m and m.nodes[o.nodeID]
 	if not n then return end
-	local s = ns.Model.Simulate(m, ns:GetSteps(Rec.spec))
+	local steps = ns:GetSteps(Rec.spec)
+	local s = ns.Model.Simulate(m, steps, Rec.cursor and Rec.cursor - 1 or nil)
 	GameTooltip:SetOwner(o, "ANCHOR_RIGHT")
 	if n.spellID then GameTooltip:SetSpellByID(n.spellID) end
 	if GameTooltip:NumLines() == 0 then GameTooltip:SetText(n.name, 1, 1, 1) end
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(L.RECORDED:format(s.ranks[o.nodeID] or 0, n.maxRanks), 1, 0.82, 0)
-	local ok, err = ns.Model.CanAdd(m, s, o.nodeID)
+	if n.ranks > 0 then GameTooltip:AddLine(L.LEARNED:format(n.ranks, n.maxRanks), 0.45, 0.75, 1) end
+	local ok, err
+	if Rec.cursor then
+		ok, err = ns.Model.CanInsert(m, steps, Rec.cursor, o.nodeID)
+	else
+		ok, err = ns.Model.CanAdd(m, s, o.nodeID)
+	end
 	if not ok and err then GameTooltip:AddLine(err, 1, 0.2, 0.2, true) end
 	if IsAltKeyDown() then ns.Model.AddDebugLines(m, o.nodeID, GameTooltip, s) end
 	GameTooltip:Show()
@@ -186,6 +243,9 @@ local function Acquire()
 		o.Border:SetPoint("CENTER", o.Icon)
 		o.Spend = o:CreateFontString(nil, "OVERLAY", "SystemFont16_Shadow_ThickOutline")
 		o.Spend:SetJustifyH("CENTER")
+		-- Schon gelernt (echter Rang des Charakters): kleines blaues Abzeichen oben links
+		o.Learned = o:CreateFontString(nil, "OVERLAY", "SystemFont_Outline_Small")
+		o.Learned:SetTextColor(0.45, 0.75, 1)
 		o.Highlight = o:CreateTexture(nil, "HIGHLIGHT")
 		o.Highlight:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
 		o.Highlight:SetBlendMode("ADD")
@@ -211,10 +271,14 @@ function Rec:ReleaseOverlays()
 end
 
 -- Zustand eines Talents nach den bisher aufgenommenen Schritten (wie Blizzards CalculateVisualState)
-local function StateFor(m, s, id, n)
+local function StateFor(m, s, id, n, steps, cursor)
 	local r = s.ranks[id] or 0
 	if r >= n.maxRanks then return "maxed" end
 	local ok, _, reason = ns.Model.CanAdd(m, s, id)
+	-- An der Einfügemarke zusätzlich: insgesamt schon voll oder Reihenfolge voll -> nicht wählbar
+	if ok and cursor and not ns.Model.CanInsert(m, steps, cursor, id) then
+		return r > 0 and "normal" or "disabled"
+	end
 	if ok then return "selectable" end
 	if r > 0 then return "normal" end
 	if reason == "gate" then return "locked" end
@@ -252,13 +316,18 @@ local function StyleOverlay(o, btn, n, r, state, hideSingle)
 	o.Spend:SetTextColor(c[1], c[2], c[3])
 	o.Spend:ClearAllPoints()
 	o.Spend:SetPoint("BOTTOM", o, "BOTTOM", 11, 4)
+	o.Learned:ClearAllPoints()
+	o.Learned:SetPoint("TOPLEFT", o.Icon, "TOPLEFT", 1, -1)
+	o.Learned:SetText(n.ranks > 0 and tostring(n.ranks) or "")
+	o.Learned:SetShown(n.ranks > 0)
 	o.state = state
 end
 
 function Rec:SyncOverlays(tf, m, steps)
 	self:ReleaseOverlays()
 	if not m then return end
-	local s = ns.Model.Simulate(m, steps)
+	local cursor = self.cursor
+	local s = ns.Model.Simulate(m, steps, cursor and cursor - 1 or nil)
 	local hideSingle = tf.ShouldHideSingleRankNumbers and tf:ShouldHideSingleRankNumbers() or false
 	for btn in tf:EnumerateAllTalentButtons() do
 		local id = btn.GetNodeID and btn:GetNodeID()
@@ -270,7 +339,7 @@ function Rec:SyncOverlays(tf, m, steps)
 			o:SetFrameLevel(btn:GetFrameLevel() + 20)
 			o.nodeID = id
 			MuteButton(btn)
-			StyleOverlay(o, btn, n, s.ranks[id] or 0, StateFor(m, s, id, n), hideSingle)
+			StyleOverlay(o, btn, n, s.ranks[id] or 0, StateFor(m, s, id, n, steps, cursor), hideSingle)
 			o:Show()
 		end
 	end
@@ -309,9 +378,11 @@ ns:On("PLAYER_REGEN_DISABLED", function() Rec:Stop() end)
 ---------------------------------------------------------------- Rückfragen
 StaticPopupDialogs.MJTALENTSEQUENCE_OVERWRITE = {
 	text = L.CONFIRM_OVERWRITE,
-	button1 = YES,
-	button2 = NO,
-	OnAccept = function() Rec:Start(true) end,
+	button1 = L.BUTTON_EDIT,
+	button2 = CANCEL,
+	button3 = L.BUTTON_RECORD_NEW,
+	OnAccept = function() Rec:Start("edit") end,
+	OnAlt = function() Rec:Start("overwrite") end,
 	timeout = 0,
 	whileDead = true,
 	hideOnEscape = true,

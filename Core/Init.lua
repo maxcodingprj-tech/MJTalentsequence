@@ -171,6 +171,8 @@ local function Slash(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "check" then
 		ns.CheckRules()
+	elseif msg == "import" then
+		ns.ShowImport()
 	elseif msg == "help" or msg == "?" then
 		ns.Print(ns.L.SLASH_HELP)
 	else

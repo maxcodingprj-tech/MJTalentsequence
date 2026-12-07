@@ -9,6 +9,9 @@ No website, no import strings, no guessing. Open your talents, click the record 
 - **Record in the talent window itself.** Click the slim record button on the left of the bar, then click talents. Left-click adds a point, right-click takes the last one back, Esc stops. Recording ends on its own at 51 points (level 10–60).
 - **The tree shows your planned state, not your real one.** While recording, every talent is drawn the way the game would show it after the points you have recorded: green when you can take it, gold when it's maxed, greyed out and locked when the tree doesn't have enough points yet, grey when a prerequisite is missing. The real rank numbers and tier boxes are hidden until you stop.
 - **Rules straight from the talent tree.** Tier requirements (5 points per row in that tree), prerequisite arrows and max ranks are read from the tree itself – so it works for every class. While recording, only the points you record count; talents your character already has are ignored. `/mjts check` compares the rules with the game for your character, if you ever want to be sure.
+- **Import from Wowhead.** Paste a link from the Wowhead WoW Forever talent calculator (open its "Talent Order" panel first) – the order is mapped onto your talent tree and checked against the rules.
+- **Edit any time.** While recording, click an icon in the bar to insert talents before it, right-click to remove a point. Changes that would break a later step are refused with the reason.
+- **See what you already have.** While recording, talents your character has already learned show a small blue rank badge.
 - **Follow it while levelling.** A bar below the talent window shows the whole sequence with the level for each point. Talents you already have are ticked off, the next one is highlighted in the bar and glows in the tree – but only when you actually have a free talent point.
 - **Starts where you are.** Already level 25? Everything you've learned counts as done, the next talent is the first one you're missing.
 - **Dual spec:** primary and secondary specialization each have their own sequence, saved per character. The glow follows your active spec.
@@ -24,11 +27,12 @@ No website, no import strings, no guessing. Open your talents, click the record 
 3. Click your talents in the order you want to learn them. Right-click to undo, Esc to stop.
 4. Level up: the next talent glows when you have a free point.
 
-Right-click the record button for the menu (clear sequence, Minimal Footprint, tooltips, settings).
+Right-click the record button for the menu (import from Wowhead, clear sequence, Minimal Footprint, tooltips, settings).
 
 ## Commands
 
 - `/mjts` – settings (also in *Options › AddOns* and the AddOn menu on the minimap)
+- `/mjts import` – import a sequence from the Wowhead talent calculator
 - `/mjts check` – compare the addon's rules with the game for your character
 
 ## Good to know

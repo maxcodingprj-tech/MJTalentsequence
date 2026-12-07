@@ -1,5 +1,16 @@
 # MJ Talent Sequence
 
+## 1.1.0 (07.12.2026)
+
+- **Import from Wowhead:** paste a link from the Wowhead WoW Forever talent calculator (with the "Talent Order"
+  panel open) via the menu or `/mjts import`. The order is mapped onto your in-game talent tree and checked
+  against the rules; links that don't match your tree are refused instead of imported half-right.
+- **Edit a sequence:** while recording, click an icon in the bar to place an insert marker before it – new
+  talents are inserted there and the tree shows the state at that point. Right-click an icon to remove that point.
+  Edits that would make a later step impossible are refused with the reason. A complete sequence now offers
+  *Edit* or *Record new*.
+- **Already learned talents** are marked with a small blue rank badge while recording, and listed in the tooltip.
+
 ## 1.0.0 (06.12.2026)
 
 First public release (formerly MJTalentPath).

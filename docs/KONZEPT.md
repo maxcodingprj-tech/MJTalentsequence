@@ -64,6 +64,22 @@ allein ist auf CurseForge schon ein Classic-Addon).
   geht einmal an `geterrorhandler()` (BugSack).
 - Einstellungen: native Settings-API, alle Wege über `ns.SetOption` (Seite bleibt synchron).
 
+## 1.1.0 – Import, Bearbeiten, gelernte Talente (Wünsche 07.12.)
+- **Wowhead-Import** (`Model.ParseWowhead`/`ImportWowhead`, Menü + `/mjts import`): Link
+  `…/talent-calc/<klasse>/<präfix><ränge>-<ränge>-<ränge>[_…]/<reihenfolge>`. Ränge: eine Ziffer je Talent, pro Baum nach
+  Reihe, dann Spalte. Reihenfolge: Ziffer = Baum, Buchstabe = Talent (Alphabet `abcdefghjkmnpqrstvwz…`), klein = 1 Punkt,
+  groß = bis Endrang. Quelle: MIT-Addon „Talent Sequence“ (Fusionpit), am echten Druiden-Link von Max geprüft
+  (51 Punkte, alle Endränge stimmen; 20. Talent = `z`). Zuordnung zum Baum im Spiel: sichtbare Talente je Baum nach
+  (Reihe, `posX`) sortiert, Bäume in Überschriften-Reihenfolge. Abbruch statt Halbimport bei: anderer Klasse, Rang >
+  Maximalrang, Reihenfolge ≠ Endränge, Regelverstoß (mit Stufe). Icy Veins: noch offen (Beispiel-Link nötig).
+- **Bearbeiten** (Max' Wahl: Einfügemarke): während der Aufnahme Klick auf ein Symbol = Marke davor (nochmal = weg),
+  Klick auf das +-Feld = hinten anfügen, Rechtsklick auf Symbol = dessen letzten Punkt entfernen, Rechtsklick im Baum =
+  Schritt vor der Marke zurück. Einfügen prüft Regeln am Stand vor der Marke + Gesamt-Maximalrang + 51; Entfernen wird
+  abgelehnt, wenn ein späterer, bisher gültiger Schritt ungültig würde. Baum zeigt den Stand an der Marke, Symbole
+  hinter der Marke blasser, goldene Markenlinie. Vollständige Reihenfolge: Rückfrage Bearbeiten / Neu aufnehmen / Abbrechen.
+- **Schon gelernt** (Max' Wahl: kleine Markierung): blaues Rang-Abzeichen oben links am Talent während der Aufnahme,
+  Tooltip „Schon gelernt: x/y“.
+
 ## SavedVariables
 - `MJTalentSequenceDB` (Account): `tooltips`, `minimal`, `version`, `legacyImported`.
 - `MJTalentSequenceCharDB` (Charakter): `specs[1|2].steps = { {node, spell}, … }`, `version`, `legacyImported`.
@@ -73,7 +89,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (119 Prüfungen, inkl. Locales-Vollständigkeit).
+  (150 Prüfungen, inkl. Locales-Vollständigkeit).
 - Ingame (BugSack offen):
   1. Login mit Stub → Chat-Hinweis „übernommen“, Leiste zeigt alte Reihenfolge.
   2. Neue Aufnahme auf einem Charakter mit schon vergebenen Punkten (Schwellen dürfen erst mit aufgenommenen Punkten

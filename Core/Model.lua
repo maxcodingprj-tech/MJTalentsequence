@@ -74,12 +74,13 @@ function Model.Build(tf)
 	local treeID = tf.GetTalentTreeID and tf:GetTalentTreeID()
 
 	local m = {
-		configID = configID, treeID = treeID, nodes = {}, groupNames = {},
+		configID = configID, treeID = treeID, nodes = {}, groupNames = {}, groupOrder = {},
 		gateChecks = {},
 	}
 	if treeID and C_Traits.GetGroupDisplayInfoByTreeID then
 		for _, d in ipairs(C_Traits.GetGroupDisplayInfoByTreeID(treeID) or {}) do
 			m.groupNames[d.groupID] = d.displayName
+			m.groupOrder[#m.groupOrder + 1] = d.groupID
 		end
 	end
 
@@ -108,7 +109,9 @@ function Model.Build(tf)
 				maxRanks = info.maxRanks,
 				ranks = info.ranksPurchased or 0,
 				posY = type(info.posY) == "number" and info.posY or nil,
+				posX = type(info.posX) == "number" and info.posX or nil,
 				screenTop = btn.GetTop and btn:GetTop() or nil,
+				screenLeft = btn.GetLeft and btn:GetLeft() or nil,
 				shown = not btn.IsShown or btn:IsShown(),
 				need = 0,
 				spellID = spellID,
@@ -405,4 +408,148 @@ function Model.Progress(m, steps)
 		if not done[i] and not nextIndex and n then nextIndex = i end
 	end
 	return done, nextIndex
+end
+
+---------------------------------------------------------------- Bearbeiten
+-- Einfügen an Position pos (der neue Schritt wird Schritt pos). Einfügen fügt nur Punkte vor späteren Schritten
+-- hinzu; die bleiben also gültig, solange Gesamtzahl und Maximalrang passen.
+function Model.CanInsert(m, steps, pos, nodeID)
+	local n = m and m.nodes[nodeID]
+	if not n then return false, L.ERR_UNKNOWN_NODE, "unknown" end
+	if #steps >= ns.MAX_POINTS then
+		return false, L.ERR_FULL:format(ns.MAX_POINTS), "full"
+	end
+	local total = 0
+	for _, st in ipairs(steps) do
+		if st.node == nodeID then total = total + 1 end
+	end
+	if total >= n.maxRanks then
+		return false, L.ERR_MAXED:format(n.name), "maxed"
+	end
+	return Model.CanAdd(m, Model.Simulate(m, steps, pos - 1), nodeID)
+end
+
+-- Schritt i entfernen: verboten, wenn dadurch ein späterer, bisher gültiger Schritt unmöglich würde
+function Model.CanRemove(m, steps, i)
+	if not steps[i] then return false end
+	local before = Model.Validate(m, steps)
+	local rest = {}
+	for k, st in ipairs(steps) do
+		if k ~= i then rest[#rest + 1] = st end
+	end
+	local after = Model.Validate(m, rest)
+	for j = i, #rest do
+		if after[j] and not before[j + 1] then
+			return false, L.ERR_REMOVE_BREAKS:format(ns.LevelForStep(j + 1), after[j])
+		end
+	end
+	return true
+end
+
+---------------------------------------------------------------- Import (Wowhead-Talentrechner)
+-- Link: …/talent-calc/<klasse>/<präfix><ränge baum1>-<baum2>-<baum3>[_…]/<reihenfolge>
+--   Ränge: je Talent eine Ziffer, Talente pro Baum nach Reihe, dann Spalte durchnummeriert.
+--   Reihenfolge: Ziffer = Baum wechseln (0, 1, 2); Buchstabe = Talent (Alphabet unten, ohne leicht
+--   verwechselbare Zeichen); klein = 1 Punkt, groß = bis zum Endrang des Talents auffüllen.
+-- Format wie im MIT-lizenzierten Addon „Talent Sequence“ dokumentiert, am Forever-Rechner geprüft.
+local WOWHEAD_ALPHABET = "abcdefghjkmnpqrstvwzxy"
+
+function Model.ParseWowhead(text)
+	if type(text) ~= "string" then return nil, L.IMPORT_INVALID end
+	text = text:gsub("%s", "")
+	local class, rest = text:match("talent%-calc/(%a+)/([^%?#]+)")
+	if not class then return nil, L.IMPORT_INVALID end
+	local build, order = rest:match("^([^/]+)/([^/]*)")
+	build = build or rest
+	if not order or order == "" then return nil, L.IMPORT_NO_ORDER end
+	build = build:gsub("_.*$", "")            -- Zusätze wie „_t0“
+	build = build:gsub("^%a+", "")            -- Präfix vor den Ziffern (Forever-Rechner)
+	local ranks = {}
+	for part in (build .. "-"):gmatch("([^%-]*)%-") do ranks[#ranks + 1] = part end
+	if #ranks == 0 or #ranks > 3 or not build:match("^[%d%-]*$") then return nil, L.IMPORT_INVALID end
+	if not order:match("^[%w]+$") then return nil, L.IMPORT_INVALID end
+	return { class = class:lower(), ranks = ranks, order = order }
+end
+
+-- Talente eines Baums in Wowhead-Reihenfolge (Reihe, dann Spalte)
+local function TreeLists(m)
+	local order = {}
+	if #m.groupOrder > 0 then
+		for _, g in ipairs(m.groupOrder) do order[#order + 1] = g end
+	else
+		-- ohne Baum-Überschriften: Bäume von links nach rechts
+		local minX = {}
+		for _, n in pairs(m.nodes) do
+			local x = n.posX or n.screenLeft
+			if x and (not minX[n.group] or x < minX[n.group]) then minX[n.group] = x end
+		end
+		for g in pairs(minX) do order[#order + 1] = g end
+		table.sort(order, function(a, b) return minX[a] < minX[b] end)
+	end
+	local lists = {}
+	for t, g in ipairs(order) do
+		local list = {}
+		for _, n in pairs(m.nodes) do
+			if n.group == g and n.shown and n.tier then list[#list + 1] = n end
+		end
+		local useScreen = m.rowSource == "screen"
+		table.sort(list, function(a, b)
+			if a.tier ~= b.tier then return a.tier < b.tier end
+			local ax = useScreen and a.screenLeft or a.posX or a.screenLeft or 0
+			local bx = useScreen and b.screenLeft or b.posX or b.screenLeft or 0
+			if ax ~= bx then return ax < bx end
+			return a.id < b.id
+		end)
+		lists[t] = list
+	end
+	return lists
+end
+
+-- Wandelt einen gelesenen Link in Schritte um. Jede Unstimmigkeit (Ränge passen nicht zum Baum,
+-- Reihenfolge widerspricht den Endrängen, Regeln verletzt) bricht ab, statt etwas Falsches zu speichern.
+function Model.ImportWowhead(m, parsed)
+	if not m then return nil, L.ERR_NOT_OPEN end
+	local lists = TreeLists(m)
+	local final = {}
+	for t, digits in ipairs(parsed.ranks) do
+		local list = lists[t]
+		if #digits > 0 and (not list or #digits > #list) then return nil, L.IMPORT_MISMATCH end
+		for i = 1, #digits do
+			local r = tonumber(digits:sub(i, i))
+			if r > 0 then
+				local n = list[i]
+				if r > n.maxRanks then return nil, L.IMPORT_MISMATCH end
+				final[n.id] = r
+			end
+		end
+	end
+	local steps, count, tab = {}, {}, nil
+	for ch in parsed.order:gmatch(".") do
+		if ch:match("%d") then
+			tab = tonumber(ch) + 1
+		else
+			local idx = WOWHEAD_ALPHABET:find(ch:lower(), 1, true)
+			local n = tab and idx and lists[tab] and lists[tab][idx]
+			if not n then return nil, L.IMPORT_MISMATCH end
+			local times = 1
+			if ch:match("%u") then times = (final[n.id] or 0) - (count[n.id] or 0) end
+			if times < 1 then return nil, L.IMPORT_MISMATCH end
+			for _ = 1, times do
+				count[n.id] = (count[n.id] or 0) + 1
+				steps[#steps + 1] = { node = n.id, spell = n.spellID }
+			end
+		end
+	end
+	if #steps == 0 or #steps > ns.MAX_POINTS then return nil, L.IMPORT_MISMATCH end
+	for id, r in pairs(final) do
+		if count[id] ~= r then return nil, L.IMPORT_MISMATCH end
+	end
+	for id, c in pairs(count) do
+		if final[id] ~= c then return nil, L.IMPORT_MISMATCH end
+	end
+	local bad = Model.Validate(m, steps)
+	for i = 1, #steps do
+		if bad[i] then return nil, L.IMPORT_RULES:format(ns.LevelForStep(i), bad[i]) end
+	end
+	return steps
 end

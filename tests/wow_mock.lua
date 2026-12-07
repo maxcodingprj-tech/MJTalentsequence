@@ -99,6 +99,9 @@ StaticPopupDialogs = {}
 POPUP = nil
 function StaticPopup_Show(w) assert(StaticPopupDialogs[w], "unknown popup " .. tostring(w)); POPUP = w end
 function AcceptPopup() local w = POPUP; POPUP = nil; StaticPopupDialogs[w].OnAccept() end
+function AltPopup() local w = POPUP; POPUP = nil; StaticPopupDialogs[w].OnAlt() end
+CANCEL = "Cancel"
+function UnitClass() return "Rogue", "ROGUE" end
 GameTooltip = setmetatable({}, { __index = function() return function() end end })
 function GameTooltip_Hide() end
 COMBAT = false
@@ -133,6 +136,20 @@ TREE = {
 	[201] = { 2, 0, 5 }, [202] = { 2, 0, 5 }, [203] = { 2, 1, 5 }, [210] = { 2, 6, 1 },
 	[301] = { 3, 0, 5 }, [310] = { 3, 6, 1 },
 }
+-- Spalte je Talent: Reihenfolge innerhalb von Baum und Reihe nach ID
+COL = {}
+do
+	local byRow = {}
+	for id, t in pairs(TREE) do
+		local key = t[1] * 100 + t[2]
+		byRow[key] = byRow[key] or {}
+		table.insert(byRow[key], id)
+	end
+	for _, ids in pairs(byRow) do
+		table.sort(ids)
+		for c, id in ipairs(ids) do COL[id] = c - 1 end
+	end
+end
 PURCHASED = {}
 CAN_PURCHASE = {}     -- [id] = false -> Spiel sagt: gerade nicht kaufbar
 MISREPORT = {}        -- [id] = true -> Spiel meldet für dieses Talent die Schwelle umgekehrt (Prüfung testen)
@@ -161,7 +178,7 @@ C_Traits = {
 		local edges = {}
 		if t[4] then edges[1] = { targetNode = t[4], type = 3 } end
 		local need = t[2] * 5
-		return { ID = id, isVisible = true, groupIDs = { t[1] }, posY = (not NO_POSY) and ((id == 130 and OUTLIER) and -40000 or (2130 + t[2] * 600 + (id % 3))) or nil, maxRanks = t[3], ranksPurchased = PURCHASED[id] or 0,
+		return { ID = id, isVisible = true, groupIDs = { t[1] }, posY = (not NO_POSY) and ((id == 130 and OUTLIER) and -40000 or (2130 + t[2] * 600 + (id % 3))) or nil, posX = (t[1] - 1) * 4000 + COL[id] * 600, maxRanks = t[3], ranksPurchased = PURCHASED[id] or 0,
 			entryIDs = { id * 10 }, visibleEdges = edges, conditionIDs = need > 0 and { id * 1000 + need } or {},
 			canPurchaseRank = CAN_PURCHASE[id] ~= false, meetsEdgeRequirements = EdgesMetFor(id) }
 	end,

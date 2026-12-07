@@ -258,11 +258,62 @@ check(lastChat():match("differ") and lastChat():match("Spell10500"), "Prüfung m
 MISREPORT[105] = nil
 PURCHASED = { [101] = 3 }
 
--- Vollständig -> Neu aufnehmen fragt nach
+-- Vollständig -> fragt: Bearbeiten / Neu aufnehmen / Abbrechen
+local full = {}
+for i, st in ipairs(ns:GetSteps(1)) do full[i] = st end
 Rec:Start()
-check(POPUP == "MJTALENTSEQUENCE_OVERWRITE" and not Rec:IsRecording(), "Überschreiben wird erfragt")
+check(POPUP == "MJTALENTSEQUENCE_OVERWRITE" and not Rec:IsRecording(), "Vollständige Reihenfolge: Rückfrage")
 AcceptPopup()
-check(Rec:IsRecording() and #ns:GetSteps(1) == 0, "Neue Aufnahme nach Bestätigung")
+check(Rec:IsRecording() and #ns:GetSteps(1) == 51 and Rec.cursor == nil, "Bearbeiten behält die Reihenfolge")
+local steps1 = ns:GetSteps(1)
+
+-- Bearbeiten: hinten ist voll
+click(102)
+check(#steps1 == 51 and lastErr():match("All 51"), "Volle Reihenfolge: hinten anfügen geht nicht")
+-- Entfernen, das spätere Schritte bricht, wird abgelehnt
+Rec:RemoveAt(1)
+check(#steps1 == 51 and lastErr():match("Can't remove") and lastErr():match("level"), "Entfernen, das Spätere bricht, wird abgelehnt: " .. lastErr())
+-- Letzten Punkt per Rechtsklick auf sein Symbol entfernen
+local lastSlot
+for _, sl in ipairs(ns.bar.slots) do if sl:IsShown() and sl.group and sl.group.last == 51 then lastSlot = sl end end
+lastSlot:GetScript("OnClick")(lastSlot, "RightButton")
+check(#steps1 == 50, "Rechtsklick auf Symbol entfernt diesen Punkt")
+-- Einfügemarke per Klick aufs erste Symbol
+local firstSlot = ns.bar.slots[1]
+firstSlot:GetScript("OnClick")(firstSlot, "LeftButton")
+check(Rec.cursor == 1 and ns.bar.cursorMark:IsShown(), "Klick auf Symbol setzt Einfügemarke (sichtbar)")
+check(state(103) == "locked", "Baum zeigt Stand an der Marke (vor Stufe 10: Reihe 2 gesperrt)")
+check(state(101) ~= "selectable", "101 schon voll in der Reihenfolge: an der Marke nicht wählbar")
+local before102 = 0
+for _, st in ipairs(steps1) do if st.node == 102 then before102 = before102 + 1 end end
+click(102)
+check(#steps1 == 51 and steps1[1].node == 102 and Rec.cursor == 2, "Einfügen an der Marke, Marke rückt weiter")
+check(next(ns.Model.Validate(ns.model, steps1)) == nil, "Nach dem Einfügen ist alles gültig")
+click(113)
+check(#steps1 == 51 and lastErr():match("All 51"), "Einfügen bei voller Reihenfolge abgelehnt")
+Rec:Undo()
+check(#steps1 == 50 and steps1[1].node ~= 102 and Rec.cursor == 1, "Rechtsklick im Baum nimmt den Schritt vor der Marke zurück, Marke rückt mit")
+Rec:RemoveAt(50)
+check(#steps1 == 49, "Noch einen Punkt hinten entfernt")
+click(113); click(113)
+check(steps1[1].node == 113 and steps1[2].node == 113 and Rec.cursor == 3 and #steps1 == 51, "Mehrere Einfügungen nacheinander an der Marke")
+-- Klick auf den Platzhalter: wieder hinten anfügen
+ns.bar.placeholder:GetScript("OnClick")(ns.bar.placeholder, "LeftButton")
+check(Rec.cursor == nil and not ns.bar.cursorMark:IsShown(), "Platzhalter-Klick: wieder hinten anfügen")
+check(next(ns.Model.Validate(ns.model, steps1)) == nil, "Reihenfolge nach Bearbeiten gültig")
+Rec:Stop()
+check(Rec.cursor == nil, "Stop löscht die Marke")
+
+-- Neu aufnehmen (dritter Knopf)
+wipe(steps1); for i, st in ipairs(full) do steps1[i] = st end
+Rec:Start()
+AltPopup()
+check(Rec:IsRecording() and #ns:GetSteps(1) == 0, "Neu aufnehmen leert die Reihenfolge")
+
+-- Schon gelernte Talente: kleines Abzeichen mit echtem Rang
+ns.bar:Refresh()
+check(FIND_OVERLAY(101).Learned:IsShown() and FIND_OVERLAY(101).Learned:GetText() == "3", "Abzeichen zeigt gelernten Rang 3")
+check(not FIND_OVERLAY(102).Learned:IsShown(), "Kein Abzeichen bei ungelerntem Talent")
 -- Charakter hat schon 7 Punkte im Baum: Aufnahme zählt nur ihre eigenen Punkte
 PURCHASED = { [101] = 5, [102] = 2 }
 ns.bar:Refresh()
@@ -365,3 +416,38 @@ local before = #ALL_BUTTONS
 for _ = 1, 30 do ns.bar:Refresh() end
 check(#ALL_BUTTONS == before, "Klickflächen werden wiederverwendet")
 Rec:Stop()
+
+
+-- Import aus dem Wowhead-Talentrechner
+local p = ns.Model.ParseWowhead("https://www.wowhead.com/forever/talent-calc/druid/vgakgd050022-50230302123110124011-055_t0/0BEF1AC2BC1DFHjKnprSMttttwz")
+check(p and p.class == "druid" and p.ranks[1] == "050022" and p.ranks[2] == "50230302123110124011" and p.ranks[3] == "055"
+	and p.order == "0BEF1AC2BC1DFHjKnprSMttttwz", "Echter Forever-Link (Druide) wird gelesen")
+check(select(2, ns.Model.ParseWowhead("https://www.wowhead.com/forever/talent-calc/druid/050022-5023")):match("no talent order"), "Link ohne Reihenfolge: Hinweis")
+check(not ns.Model.ParseWowhead("hallo"), "Kein Link: abgelehnt")
+
+tf:SetTab(1); tf:Show(); Flush()
+wipe(ns:GetSteps(1))
+local URL = "https://www.wowhead.com/forever/talent-calc/rogue/vgakgd500051-5_t0/0AE1A0f"
+ns.DoImport(URL)
+local imp = ns:GetSteps(1)
+check(#imp == 16 and imp[1].node == 101 and imp[5].node == 101 and imp[6].node == 103 and imp[10].node == 103
+	and imp[11].node == 201 and imp[16].node == 104, "Import: Reihenfolge 101×5, 103×5, 201×5, 104×1 (" .. #imp .. ")")
+check(lastChat():match("imported: 16/51"), "Import meldet Punktzahl")
+ns.DoImport(URL)
+check(POPUP == "MJTALENTSEQUENCE_IMPORT_REPLACE", "Import über bestehende Reihenfolge fragt nach")
+AcceptPopup()
+check(#ns:GetSteps(1) == 16, "Ersetzen nach Bestätigung")
+local n0 = #ns:GetSteps(1)
+ns.DoImport("https://www.wowhead.com/forever/talent-calc/druid/500051-5/0AE1A0f")
+check(lastErr():match("different class") and #ns:GetSteps(1) == n0, "Andere Klasse: abgelehnt, nichts geändert")
+ns.DoImport("https://www.wowhead.com/forever/talent-calc/rogue/005-5/0C1A")
+check(lastErr():match("match your talent tree") and #ns:GetSteps(1) == n0, "Rang passt nicht zum Baum: abgelehnt")
+ns.DoImport("https://www.wowhead.com/forever/talent-calc/rogue/500051-5/0EA1A0f")
+check(lastErr():match("breaks the talent rules at level 10"), "Reihenfolge gegen die Regeln: abgelehnt mit Stufe")
+ns.DoImport("https://www.wowhead.com/forever/talent-calc/rogue/500051-5/0Ae1A0f")
+check(lastErr():match("match your talent tree"), "Reihenfolge passt nicht zu den Endrängen: abgelehnt")
+ns.ShowImport()
+check(POPUP == "MJTALENTSEQUENCE_IMPORT", "Menü/Befehl öffnet den Import-Dialog")
+tf:Hide()
+ns.ShowImport()
+check(lastErr():match("Open the talent window"), "Import ohne Talentfenster: Hinweis")
