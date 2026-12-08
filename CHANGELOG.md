@@ -10,6 +10,10 @@
   (Blizzard's settings window closes it).
 - Right-clicking the record button no longer opens the menu; it sometimes ended up asking to record instead.
 - Wowhead import into a sequence that already has talents now offers *Replace* or *New sequence*.
+- **Sequence vs. your talents:** if the talents you already have don't match the sequence (a point learned
+  earlier than planned, or points the sequence doesn't contain), a warning icon appears on the bar. Click it to
+  *Adjust* the sequence automatically: points you already have move to the front, the rest keeps its order. You
+  can also save the adjusted version as a new sequence. Switching, copying or importing a sequence asks right away.
 
 ## 1.1.0 (07.12.2026)
 

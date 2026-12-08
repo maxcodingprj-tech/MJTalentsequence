@@ -78,7 +78,7 @@ ATLAS = {
 	["talents-node-square-green"] = { width = 44, height = 44 }, ["talents-node-square-ghost"] = { width = 44, height = 44 },
 	["talents-node-square-red"] = { width = 44, height = 44 }, ["talents-node-square-locked"] = { width = 44, height = 44 },
 	["talents-node-square-greenglow"] = { width = 60, height = 60 },
-	["Talents-Checkmark-c60"] = { width = 20, height = 15 }, ["QuestLog-icon-setting"] = { width = 15, height = 16 }, ["UI-Frame-Metal-CornerBottomLeft"] = { width = 40, height = 40 }, ["_UI-Frame-Metal-EdgeBottom"] = { width = 32, height = 12 }, ["!UI-Frame-Metal-EdgeLeft"] = { width = 9, height = 64 },
+	["Talents-Checkmark-c60"] = { width = 20, height = 15 }, ["QuestLog-icon-setting"] = { width = 15, height = 16 }, ["services-icon-warning"] = { width = 32, height = 32 }, ["UI-Frame-Metal-CornerBottomLeft"] = { width = 40, height = 40 }, ["_UI-Frame-Metal-EdgeBottom"] = { width = 32, height = 12 }, ["!UI-Frame-Metal-EdgeLeft"] = { width = 9, height = 64 },
 }
 C_Texture = { GetAtlasInfo = function(a) return ATLAS[a] end }
 

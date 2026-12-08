@@ -318,6 +318,10 @@ function Bar:Create(tf)
 	f.Empty:SetJustifyH("LEFT")
 	f.Empty:SetWordWrap(true)
 
+	-- Hinweis „Sequenz weicht von deiner Skillung ab“ rechts in der Leiste
+	f.Warn = self:CreateWarnButton(f, "ANCHOR_TOP")
+	f.Warn:SetPoint("RIGHT", -12, 2)
+
 	self.slots = {}
 	self:CreatePlaceholder()
 	self:CreateSidePanel()
@@ -535,6 +539,8 @@ function Bar:CreateSidePanel()
 	e:Hide()
 	s.EmptySlot = e
 
+	s.Warn = self:CreateWarnButton(s, "ANCHOR_LEFT")
+
 	self.sideSlots = {}
 	s:Hide()
 	self.side = s
@@ -586,6 +592,15 @@ function Bar:RenderSide(groups, steps, nextIndex, unspent)
 		y = y - 26
 	else
 		s.Done:Hide()
+	end
+	-- Sequenz weicht von der Skillung ab: Warnsymbol
+	if self.deviation then
+		s.Warn:ClearAllPoints()
+		s.Warn:SetPoint("TOP", 1, y - 2)
+		s.Warn:Show()
+		y = y - 24
+	else
+		s.Warn:Hide()
 	end
 	local height = -y + 4
 	if height ~= s.layoutHeight then
@@ -675,7 +690,7 @@ function Bar:SelectSequence(spec, index)
 	ns.Recorder:Stop()
 	ns:SetActiveSequence(spec, index)
 	ns.Print(L.SEQ_SWITCHED:format(ns.cdb.sequences[index].name))
-	self:Refresh()
+	self:OfferAdjust()
 end
 
 function Bar:NewSequence(spec, copy)
@@ -689,7 +704,7 @@ function Bar:NewSequence(spec, copy)
 	local index = ns:AddSequence(name, steps)
 	ns:SetActiveSequence(spec, index)
 	ns.Print(L.SEQ_CREATED:format(ns.cdb.sequences[index].name))
-	self:Refresh()
+	self:OfferAdjust()
 	return index
 end
 
@@ -741,6 +756,99 @@ function Bar:OpenMenu(owner)
 			function() ns.SetOption("tooltips", not ns.db.tooltips) end)
 	end)
 end
+
+---------------------------------------------------------------- Abgleich mit der Skillung
+-- Warnsymbol: Die Sequenz passt nicht (mehr) zu den schon gelernten Talenten. Klick bietet „Automatisch anpassen“ an:
+-- gelernte Punkte rücken nach vorne, der Rest der Sequenz bleibt in seiner Reihenfolge (Model.Adjust).
+local WARN_ATLAS = "services-icon-warning"
+
+local function DeviationLines(info)
+	local lines = {}
+	if info.early > 0 then lines[#lines + 1] = L.DEV_EARLY:format(info.early) end
+	if info.extra > 0 then lines[#lines + 1] = L.DEV_EXTRA:format(info.extra) end
+	if info.dropped > 0 then lines[#lines + 1] = L.DEV_DROPPED:format(info.dropped) end
+	if #lines == 0 then lines[1] = L.DEV_ORDER end
+	return lines
+end
+
+function Bar:CreateWarnButton(parent, anchor)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(20, 20)
+	b:SetFrameLevel(parent:GetFrameLevel() + 6)
+	b:RegisterForClicks("LeftButtonUp")
+	b.Icon = b:CreateTexture(nil, "ARTWORK")
+	b.Icon:SetAtlas(WARN_ATLAS)
+	b.Icon:SetAllPoints()
+	b.Hover = b:CreateTexture(nil, "HIGHLIGHT")
+	b.Hover:SetAtlas(WARN_ATLAS)
+	b.Hover:SetAllPoints()
+	b.Hover:SetBlendMode("ADD")
+	b.Hover:SetAlpha(0.4)
+	b:SetScript("OnClick", function()
+		GameTooltip:Hide()
+		Bar:ShowAdjust()
+	end)
+	b:SetScript("OnEnter", function(btn)
+		local info = Bar.deviation
+		if not ns.db.tooltips or not info then return end
+		GameTooltip:SetOwner(btn, anchor or "ANCHOR_TOP")
+		GameTooltip:SetText(L.DEV_TITLE, 1, 0.82, 0)
+		for _, line in ipairs(DeviationLines(info)) do GameTooltip:AddLine(line, 1, 1, 1, true) end
+		GameTooltip:AddLine(L.DEV_CLICK, 0.1, 1, 0.1, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	b:Hide()
+	return b
+end
+
+-- Rückfrage „Automatisch anpassen“ für die Sequenz des angezeigten Tabs (nur, wenn sie abweicht)
+function Bar:ShowAdjust()
+	local info = self.deviation
+	if not info or ns.Recorder:IsRecording() then return end
+	self.adjustSpec = self:CurrentSpec()
+	local text = L.DEV_TITLE .. "\n\n" .. table.concat(DeviationLines(info), "\n") .. "\n\n" .. L.ADJUST_EXPLAIN
+	StaticPopup_Show("MJTALENTSEQUENCE_ADJUST", text)
+end
+
+-- Nach Wechsel, Kopie oder Import: bei Abweichung gleich nachfragen
+function Bar:OfferAdjust()
+	self:Refresh()
+	if self.deviation then self:ShowAdjust() end
+end
+
+function Bar:ApplyAdjust(asNew)
+	local spec = self.adjustSpec
+	self.adjustSpec = nil
+	if not spec or spec ~= self:CurrentSpec() or not self.tf:IsShown() then return end
+	ns.Recorder:Stop()
+	local seq = ns:GetSequence(spec)
+	local out, info = ns.Model.Adjust(ns.Model.Build(self.tf), seq.steps)
+	if not out or not info.changed then return end
+	if asNew then
+		ns:SetActiveSequence(spec, ns:AddSequence(L.SEQ_ADJUSTED_NAME:format(seq.name), out))
+		ns.Print(L.SEQ_CREATED:format(ns:GetSequence(spec).name))
+	else
+		wipe(seq.steps)
+		for i, st in ipairs(out) do seq.steps[i] = st end
+	end
+	ns.Print(L.ADJUSTED:format(ns:GetSequence(spec).name, #out, ns.MAX_POINTS))
+	self:Refresh()
+end
+
+StaticPopupDialogs.MJTALENTSEQUENCE_ADJUST = {
+	text = "%s",
+	button1 = L.BUTTON_ADJUST,
+	button2 = CANCEL,
+	button3 = L.BUTTON_IMPORT_NEW,
+	OnAccept = function() Bar:ApplyAdjust(false) end,
+	OnAlt = function() Bar:ApplyAdjust(true) end,
+	OnCancel = function() Bar.adjustSpec = nil end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
 
 -- Laufende Aufnahme wird vor jedem Wechsel/Löschen beendet (sie gehört zur bisherigen Sequenz).
 -- Rückfragen zum Verwalten (Index wird beim Öffnen gemerkt, damit ein Wechsel dazwischen nichts verwechselt)
@@ -883,6 +991,16 @@ function Bar:RefreshInternal()
 	end
 	local unspent = ns.Model.UnspentPoints(m)
 	local groups = BuildGroups(m, steps, done, nextIndex, ns.Model.Validate(m, steps), unspent)
+
+	-- Abgleich mit der echten Skillung (beim Aufnehmen zählt nur die Aufnahme)
+	local dev
+	if not recording and #steps > 0 then
+		local _, info = ns.Model.Adjust(m, steps)
+		if info and info.changed then dev = info end
+	end
+	self.deviation = dev
+	f.Warn:SetShown(dev ~= nil)
+	f.Track:SetPoint("BOTTOMRIGHT", dev and -40 or -16, 6)
 
 	-- Aufnahme-Zustand
 	f.RecTint:SetShown(recording)

@@ -590,3 +590,87 @@ check(#c.sequences == 2 and c.sequences[1].name == "Sequence 1" and #c.sequences
 	"Kaputte Sequenzen bereinigt, ungültige Auswahl verworfen")
 tf:Show(); Flush()
 check(MJTalentSequenceBar:IsShown() and #ERRORS == 1, "Leiste läuft nach dem Neuladen ohne Fehler")
+
+---------------------------------------------------------------- 1.2.0: Abgleich mit der echten Skillung
+tf:SetTab(1); tf:Show(); Flush()
+local function S(...) local t = {} for _, spec in ipairs({ ... }) do for _ = 1, spec[2] do t[#t + 1] = { node = spec[1], spell = spec[1] * 100 } end end return t end
+local function nodes(steps) local t = {} for i, st in ipairs(steps) do t[i] = st.node end return table.concat(t, ",") end
+local function setSteps(t) local st = ns:GetSteps(1); wipe(st); for i, x in ipairs(t) do st[i] = x end; ns.bar:Refresh() end
+local m
+
+-- Beispiel von Max: 201 (Sequenz: Stufe 20) schon mit Stufe 15 gelernt, 102 noch nicht
+PURCHASED = { [101] = 5, [201] = 1 }
+setSteps(S({ 101, 5 }, { 102, 5 }, { 201, 1 }))
+m = ns.Model.Build(tf)
+local out, info = ns.Model.Adjust(m, ns:GetSteps(1))
+check(nodes(out) == "101,101,101,101,101,201,102,102,102,102,102" and info.changed and info.early == 1 and info.extra == 0 and info.dropped == 0,
+	"Früher gelernter Punkt rückt nach vorne, Rest behält Reihenfolge (" .. nodes(out) .. ")")
+check(bar.Warn:IsShown() and ns.bar.deviation, "Warnsymbol bei Abweichung")
+POPUP = nil
+bar.Warn:GetScript("OnClick")(bar.Warn, "LeftButton")
+check(POPUP == "MJTALENTSEQUENCE_ADJUST" and POPUP_TEXT:match("1 of your points come later") and POPUP_TEXT:match("Adjust automatically"), "Klick aufs Warnsymbol fragt nach")
+AcceptPopup()
+check(nodes(ns:GetSteps(1)) == "101,101,101,101,101,201,102,102,102,102,102" and lastChat():match("adjusted to your talents: 11/51"), "Anpassen ordnet die Sequenz um")
+check(not bar.Warn:IsShown() and ns.bar.slots[3].group.isNext and ns.bar.slots[3].group.node == 102, "Danach keine Warnung, nächstes Talent stimmt")
+
+-- Gleiche Talente in anderer Reihenfolge innerhalb der schon gelernten Punkte: keine Abweichung
+PURCHASED = { [101] = 1, [102] = 1 }
+setSteps(S({ 102, 1 }, { 101, 1 }, { 101, 1 }))
+check(not bar.Warn:IsShown() and not select(2, ns.Model.Adjust(ns.Model.Build(tf), ns:GetSteps(1))).changed, "Reihenfolge der gelernten Punkte untereinander egal")
+-- Ohne gelernte Punkte und bei leerer Sequenz: keine Warnung
+PURCHASED = {}
+ns.bar:Refresh()
+check(not bar.Warn:IsShown(), "Nichts gelernt: keine Warnung")
+PURCHASED = { [101] = 2 }
+setSteps({})
+check(not bar.Warn:IsShown(), "Leere Sequenz: keine Warnung")
+
+-- Punkte, die nicht in der Sequenz sind: werden eingefügt; „Neue Sequenz“ lässt das Original stehen
+PURCHASED = { [101] = 5, [102] = 2 }
+setSteps(S({ 101, 5 }, { 103, 5 }))
+local orig = ns:GetSequence(1)
+out, info = ns.Model.Adjust(ns.Model.Build(tf), orig.steps)
+check(info.extra == 2 and nodes(out) == "101,101,101,101,101,102,102,103,103,103,103,103", "Zusätzliche Punkte stehen dort, wo sie gelernt sein müssen")
+bar.Warn:GetScript("OnClick")(bar.Warn, "LeftButton")
+check(POPUP_TEXT:match("2 of your points aren't in the sequence"), "Hinweis: Sequenz so nicht erreichbar")
+AltPopup()
+local adj = ns:GetSequence(1)
+check(adj ~= orig and adj.name == orig.name .. " (adjusted)" and #adj.steps == 12 and #orig.steps == 10, "Als neue Sequenz angepasst, Original unverändert")
+
+-- Schwelle nur durch zusätzliche Punkte erfüllt: Reihenfolge bleibt regelgerecht
+PURCHASED = { [102] = 5, [103] = 1 }
+out, info = ns.Model.Adjust(ns.Model.Build(tf), S({ 101, 5 }, { 103, 1 }))
+check(nodes(out) == "102,102,102,102,102,103,101,101,101,101,101" and next(ns.Model.Validate(ns.Model.Build(tf), out)) == nil, "Angepasste Reihenfolge verletzt keine Regel")
+
+-- Mehr als 51 Punkte: hinten fällt etwas weg
+PURCHASED = { [113] = 2 }
+out, info = ns.Model.Adjust(ns.Model.Build(tf), full)
+check(#full == 51 and #out == 51 and info.dropped == 2 and out[1].node == 113 and out[2].node == 113, "Über 51 Punkte: die letzten fallen weg")
+-- Unbekanntes Talent in der Sequenz: kein Anpassen
+check(ns.Model.Adjust(ns.Model.Build(tf), { { node = 9999 } }) == nil, "Unbekanntes Talent: kein Anpassen")
+
+-- Während der Aufnahme zählt die echte Skillung nicht: keine Warnung
+PURCHASED = { [101] = 5, [201] = 1 }
+setSteps(S({ 101, 5 }, { 102, 5 }, { 201, 1 }))
+check(bar.Warn:IsShown(), "Warnung vor der Aufnahme")
+Rec:Start()
+check(not bar.Warn:IsShown(), "Keine Warnung während der Aufnahme")
+Rec:Stop()
+
+-- Kompakt-Modus zeigt die Warnung in der Seitenleiste
+SetSetting("minimal", true); Flush()
+check(MJTalentSequenceSide.Warn:IsShown(), "Warnung auch in der Seitenleiste")
+SetSetting("minimal", false); Flush()
+
+-- Wechsel auf eine abweichende Sequenz fragt gleich nach
+local other = ns:AddSequence("Andere", S({ 101, 5 }, { 102, 5 }, { 201, 1 }))
+setSteps(S({ 101, 5 }, { 201, 1 }))
+check(not bar.Warn:IsShown(), "Passende Sequenz: keine Warnung")
+POPUP = nil
+ns.bar:OpenMenu(bar.SettingsButton)
+entry(other).set()
+check(POPUP == "MJTALENTSEQUENCE_ADJUST", "Wechsel auf abweichende Sequenz fragt nach")
+CancelPopup()
+check(nodes(ns:GetSteps(1)) == "101,101,101,101,101,102,102,102,102,102,201", "Abbrechen ändert nichts")
+PURCHASED = {}
+ns.bar:Refresh()

@@ -100,6 +100,15 @@ allein ist auf CurseForge schon ein Classic-Addon).
   „Sequenz verwalten“ (neu, kopieren, umbenennen, leeren, löschen), Wowhead-Import, Regel-Prüfung, Minimal Footprint,
   Tooltips. Die Blizzard-Seite bleibt für `/mjts` und das AddOn-Menü.
 - Wowhead-Import in eine nicht leere Sequenz: *Ersetzen* oder *Neue Sequenz* („Wowhead“).
+- **Abgleich mit der echten Skillung** (Wunsch 08.12.: „wir ändern die Reihenfolge nicht, füllen nur die Lücken“):
+  `Model.Adjust` – vorne alle schon gelernten Punkte in der Reihenfolge der Sequenz, Punkte, die die Sequenz nicht
+  enthält (nach Baum, Reihe, Spalte), werden gierig dort eingeordnet, wo die Regeln sie zuerst erlauben; dahinter der
+  Rest der Sequenz unverändert, über 51 fällt hinten weg. Der Rest kann dadurch nie ungültig werden (vor jedem
+  Rest-Schritt stehen mindestens dieselben Punkte wie vorher). Abweichung = Ergebnis ≠ Sequenz; Reihenfolge
+  innerhalb der gelernten Punkte ist egal. Anzeige: Warnsymbol (`services-icon-warning`) rechts in der Leiste bzw.
+  unten in der Seitenleiste, nie während der Aufnahme, nicht bei leerer Sequenz. Klick → Rückfrage *Anpassen* /
+  *Neue Sequenz* („… (angepasst)“) / *Abbrechen*. Nach Wechsel, Kopie und Import wird bei Abweichung sofort gefragt.
+  Unbekannte Talente in der Sequenz → kein Anpassen (rot markiert wie bisher).
 
 ## SavedVariables
 - `MJTalentSequenceDB` (Account): `tooltips`, `minimal`, `version`, `legacyImported`.
@@ -111,7 +120,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (190 Prüfungen, inkl. Locales-Vollständigkeit).
+  (210 Prüfungen, inkl. Locales-Vollständigkeit).
 - Ingame (BugSack offen):
   1. Login mit Stub → Chat-Hinweis „übernommen“, Leiste zeigt alte Reihenfolge.
   2. Neue Aufnahme auf einem Charakter mit schon vergebenen Punkten (Schwellen dürfen erst mit aufgenommenen Punkten
@@ -123,6 +132,8 @@ allein ist auf CurseForge schon ein Classic-Addon).
   6. (1.2.0) Nach `/reload`: alte Reihenfolge heißt „Primary“. Zahnrad öffnet/schließt das Menü (auch in der
      Seitenleiste); neue Sequenz, aufnehmen, zurückwechseln, kopieren, umbenennen (Umlaute), löschen; Secondary auf
      dieselbe Sequenz stellen; Rechtsklick auf den Aufnahme-Knopf tut nichts; Optik des Zahnrad-Balkens.
+     Abgleich: Charakter mit Punkten, Sequenz kopieren und darin einen gelernten Punkt nach hinten verschieben →
+     Warnsymbol, Anpassen; Sequenz mit fehlendem gelernten Talent → „nicht in der Sequenz“, Neue Sequenz.
 
 ## Stand
 - 1.0.0 (06.12.2026): Review + Umbenennung, Ingame getestet (Schwellen, Kompakt-Modus), Smoke-Test grün.
@@ -133,7 +144,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
   bei Max eingespielt, **Ingame-Test und Tag `v1.1.0` stehen aus**.
 - Ab 08.12.2026 Weiterentwicklung in Claude-Code-Sessions direkt in diesem Repo (Regeln: `CLAUDE.md`).
 - 1.2.0 (08.12.2026, Branch `claude/project-thread-idquul`): mehrere Sequenzen, Zahnrad-Menü, Rechtsklick-Fehler.
-  Smoke-Test grün (190 Prüfungen), **Ingame-Test steht aus**.
+  Abgleich mit der Skillung (Anpassen). Smoke-Test grün (210 Prüfungen), **Ingame-Test steht aus**.
 
 ## Offen
 1. Ingame-Test 1.1.0 (Import mit echtem Link, Einfügemarke, Abzeichen), danach Tag `v1.1.0`.

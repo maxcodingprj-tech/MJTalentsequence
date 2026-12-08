@@ -80,7 +80,7 @@ local function ApplyImport(steps, spec, asNew)
 	for i, st in ipairs(steps) do target[i] = st end
 	ns.Print(L.IMPORTED:format(#steps, ns.MAX_POINTS))
 	if asNew then ns.Print(L.SEQ_CREATED:format(ns:GetSequence(spec).name)) end
-	if ns.bar then ns.bar:Refresh() end
+	if ns.bar then ns.bar:OfferAdjust() end
 end
 
 function ns.DoImport(text)

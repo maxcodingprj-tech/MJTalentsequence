@@ -446,6 +446,88 @@ function Model.CanRemove(m, steps, i)
 	return true
 end
 
+---------------------------------------------------------------- Abgleich mit der echten Skillung
+-- Sequenz an die echte Skillung anpassen, ohne ihre Reihenfolge umzuwerfen: Vorne stehen alle Punkte, die der
+-- Charakter schon hat – in der Reihenfolge der Sequenz, Punkte, die die Sequenz gar nicht enthält, dort, wo die
+-- Regeln sie zuerst erlauben. Dahinter folgt der Rest der Sequenz unverändert („Lücken füllen“). Mehr als 51 Punkte:
+-- die letzten fallen weg. Rückgabe: neue Schritte + Info { changed, early, extra, dropped } oder nil, wenn die
+-- Sequenz unbekannte Talente enthält oder die echte Skillung sich nach unseren Regeln nicht ordnen lässt.
+function Model.Adjust(m, steps)
+	if not m then return nil end
+	local planned = {}
+	for _, st in ipairs(steps) do
+		if not m.nodes[st.node] then return nil end
+		planned[st.node] = (planned[st.node] or 0) + 1
+	end
+
+	-- Schon gelernte Punkte der Sequenz (Reihenfolge der Sequenz) und der Rest
+	local list, rest, used = {}, {}, {}
+	for i, st in ipairs(steps) do
+		used[st.node] = (used[st.node] or 0) + 1
+		if used[st.node] <= m.nodes[st.node].ranks then
+			list[#list + 1] = { node = st.node, spell = st.spell, from = i }
+		else
+			rest[#rest + 1] = st
+		end
+	end
+	local learnedInSeq = #list
+	local early = 0
+	for _, c in ipairs(list) do
+		if c.from > learnedInSeq then early = early + 1 end
+	end
+
+	-- Punkte, die die Sequenz nicht (oder nicht so oft) enthält: nach Baum, Reihe, Spalte
+	local order = {}
+	for k, g in ipairs(m.groupOrder) do order[g] = k end
+	local extras = {}
+	for id, n in pairs(m.nodes) do
+		for _ = 1, (n.ranks or 0) - (planned[id] or 0) do
+			extras[#extras + 1] = { node = id, spell = n.spellID, n = n }
+		end
+	end
+	table.sort(extras, function(a, b)
+		local ga, gb = order[a.n.group] or 99, order[b.n.group] or 99
+		if ga ~= gb then return ga < gb end
+		if a.n.need ~= b.n.need then return a.n.need < b.n.need end
+		local xa, xb = a.n.posX or 0, b.n.posX or 0
+		if xa ~= xb then return xa < xb end
+		return a.node < b.node
+	end)
+	for _, e in ipairs(extras) do list[#list + 1] = e end
+
+	-- Immer den frühesten Punkt nehmen, den die Regeln schon erlauben (die echte Skillung ist gültig, also geht das auf)
+	local s = { ranks = {}, groupPts = {}, total = 0 }
+	local out = {}
+	while #list > 0 do
+		local pick
+		for k, c in ipairs(list) do
+			if Model.CanAdd(m, s, c.node) then pick = k break end
+		end
+		if not pick then return nil end
+		local c = table.remove(list, pick)
+		Model.Apply(m, s, c.node)
+		out[#out + 1] = { node = c.node, spell = c.spell }
+	end
+
+	-- Rest der Sequenz in unveränderter Reihenfolge
+	local dropped = 0
+	for _, st in ipairs(rest) do
+		if #out >= ns.MAX_POINTS then
+			dropped = dropped + 1
+		else
+			out[#out + 1] = { node = st.node, spell = st.spell }
+		end
+	end
+
+	local changed = #out ~= #steps
+	for i = 1, #out do
+		if changed then break end
+		if out[i].node ~= steps[i].node then changed = true end
+	end
+	return out, { changed = changed, early = early, extra = #extras, dropped = dropped }
+end
+
+
 ---------------------------------------------------------------- Import (Wowhead-Talentrechner)
 -- Link: …/talent-calc/<klasse>/<präfix><ränge baum1>-<baum2>-<baum3>[_…]/<reihenfolge>
 --   Ränge: je Talent eine Ziffer, Talente pro Baum nach Reihe, dann Spalte durchnummeriert.

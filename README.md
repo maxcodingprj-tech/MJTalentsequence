@@ -17,6 +17,7 @@ No website, no import strings, no guessing. Open your talents, click the record 
 - **As many sequences as you like.** Keep a levelling sequence, a respec plan and a few experiments side by side, saved per character. Switch, copy, rename or delete them in the menu – nothing gets overwritten by accident.
 - **Dual spec:** primary and secondary specialization each pick their own sequence (or share one). The glow follows your active spec.
 - **Minimal Footprint** (optional): a small panel next to the window with just the record button and your next two talents.
+- **Fits your talents.** Already spent points differently than the sequence? A warning icon shows it, and one click moves the points you already have to the front – the rest of the sequence keeps its order.
 - **Warns about broken sequences.** If a talent changes in a patch, the affected step is marked red with the reason.
 - Tooltips everywhere, and they can be turned off (Shift-click the record button or an icon).
 - English and German.
