@@ -12,6 +12,7 @@ local Rec = {}
 ns.Recorder = Rec
 
 local recording = false
+local previewing = false   -- Vorschau: Sequenz im Baum anzeigen, nur ansehen
 local active, pool = {}, {}
 local muted = {}        -- Blizzard-Regionen/-Frames, die während der Aufnahme unsichtbar sind -> alte Alpha
 local keyFrame, modFrame
@@ -32,6 +33,7 @@ local COLOR = {
 }
 
 function Rec:IsRecording() return recording end
+function Rec:IsPreviewing() return previewing end
 
 function Rec:ActiveSpec()
 	return (C_SpecializationInfo.GetActiveSpecGroup and C_SpecializationInfo.GetActiveSpecGroup()) or 1
@@ -59,6 +61,7 @@ function Rec:Start(mode)
 		ns.Error(L.ERR_NO_CONFIG)
 		return
 	end
+	if previewing then self:StopPreview(true) end
 	local steps = ns:GetSteps(spec)
 	if mode == "overwrite" then
 		wipe(steps)
@@ -88,6 +91,49 @@ function Rec:Stop()
 	if n > 0 then ns.Print(L.DONE:format(n, ns.MAX_POINTS)) end
 	ns.Sound("IG_MAINMENU_OPTION_CHECKBOX_OFF")
 	if ns.bar then ns.bar:Refresh() end
+end
+
+---------------------------------------------------------------- Vorschau im Baum
+-- Zeigt die angezeigte Sequenz im Talentbaum (wie die Aufnahme, aber nur zum Ansehen): geplante Talente farbig mit
+-- Rang und Stufe(n), alles andere ausgegraut. Klick auf ein Symbol in der Leiste = Stand bis dahin. Esc beendet.
+function Rec:StartPreview()
+	if recording or previewing then return end
+	local bar = ns.bar
+	if InCombatLockdown() then
+		ns.Error(L.ERR_COMBAT)
+		return
+	end
+	if not bar or not bar.tf:IsShown() then
+		ns.Error(L.ERR_NOT_OPEN)
+		return
+	end
+	previewing = true
+	self.previewUpto = nil
+	keyFrame:Show()
+	keyFrame:SetPropagateKeyboardInput(true)
+	ns.Print(L.PREVIEW_ON)
+	bar:Refresh()
+end
+
+function Rec:StopPreview(silent)
+	if not previewing then return end
+	previewing = false
+	self.previewUpto = nil
+	if not recording then keyFrame:Hide() end
+	self:ReleaseOverlays()
+	GameTooltip:Hide()
+	if not silent and ns.bar then ns.bar:Refresh() end
+end
+
+function Rec:TogglePreview()
+	if previewing then self:StopPreview() else self:StartPreview() end
+end
+
+-- Vorschau bis Schritt i (nil = ganze Sequenz)
+function Rec:SetPreviewUpto(i)
+	if not previewing then return end
+	self.previewUpto = i
+	ns.bar:Refresh()
 end
 
 -- Einfügemarke: Index, an dem der nächste Schritt eingefügt wird (nil = hinten anhängen)
@@ -192,10 +238,27 @@ end
 ---------------------------------------------------------------- Klickflächen
 -- Ersetzt Blizzards Talent-Tooltip (den die Klickfläche verdeckt) und bleibt deshalb immer an,
 -- auch wenn die Zusatz-Tooltips des Addons ausgeschaltet sind.
+local function PreviewOnEnter(o, m, n)
+	GameTooltip:SetOwner(o, "ANCHOR_RIGHT")
+	if n.spellID then GameTooltip:SetSpellByID(n.spellID) end
+	if GameTooltip:NumLines() == 0 then GameTooltip:SetText(n.name, 1, 1, 1) end
+	GameTooltip:AddLine(" ")
+	local lv = o.levels
+	if lv then
+		local text = lv.first == lv.last and L.LEVEL:format(lv.first) or L.LEVELS:format(lv.first, lv.last)
+		GameTooltip:AddLine(L.PREVIEW_PLANNED:format(text, lv.ranks, n.maxRanks), 1, 0.82, 0)
+	else
+		GameTooltip:AddLine(L.PREVIEW_NOT_PLANNED, 0.6, 0.6, 0.6)
+	end
+	if n.ranks > 0 then GameTooltip:AddLine(L.LEARNED:format(n.ranks, n.maxRanks), 0.45, 0.75, 1) end
+	GameTooltip:Show()
+end
+
 local function OverlayOnEnter(o)
 	local m = ns.model
 	local n = m and m.nodes[o.nodeID]
 	if not n then return end
+	if previewing then return PreviewOnEnter(o, m, n) end
 	local steps = ns:GetSteps(Rec.spec)
 	local s = ns.Model.Simulate(m, steps, Rec.cursor and Rec.cursor - 1 or nil)
 	GameTooltip:SetOwner(o, "ANCHOR_RIGHT")
@@ -216,6 +279,7 @@ local function OverlayOnEnter(o)
 end
 
 local function OverlayOnClick(o, mouse)
+	if previewing then return end
 	if mouse == "RightButton" then
 		Rec:Undo()
 	else
@@ -240,6 +304,9 @@ local function Acquire()
 		-- Schon gelernt (echter Rang des Charakters): kleines blaues Abzeichen oben links
 		o.Learned = o:CreateFontString(nil, "OVERLAY", "SystemFont_Outline_Small")
 		o.Learned:SetTextColor(0.45, 0.75, 1)
+		-- Vorschau: Stufe(n), auf denen das Talent laut Sequenz gelernt wird
+		o.Level = o:CreateFontString(nil, "OVERLAY", "SystemFont_Outline_Small")
+		o.Level:SetTextColor(1, 0.82, 0)
 		o.Highlight = o:CreateTexture(nil, "HIGHLIGHT")
 		o.Highlight:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
 		o.Highlight:SetBlendMode("ADD")
@@ -257,7 +324,8 @@ function Rec:ReleaseOverlays()
 		o:Hide()
 		o:ClearAllPoints()
 		o:SetParent(nil)
-		o.nodeID, o.state = nil, nil
+		o.nodeID, o.state, o.levels = nil, nil, nil
+		o.Level:SetText("")
 		pool[#pool + 1] = o
 		active[i] = nil
 	end
@@ -321,7 +389,22 @@ function Rec:SyncOverlays(tf, m, steps)
 	self:ReleaseOverlays()
 	if not m then return end
 	local cursor = self.cursor
-	local s = ns.Model.Simulate(m, steps, cursor and cursor - 1 or nil)
+	local upto = previewing and math.min(self.previewUpto or #steps, #steps) or nil
+	local s = ns.Model.Simulate(m, steps, previewing and upto or (cursor and cursor - 1 or nil))
+	-- Vorschau: erste/letzte Stufe je Talent bis zum gewählten Schritt
+	local levels = {}
+	if previewing then
+		for i = 1, upto do
+			local id = steps[i].node
+			local lv = levels[id]
+			if not lv then
+				lv = { first = ns.LevelForStep(i), ranks = 0 }
+				levels[id] = lv
+			end
+			lv.last = ns.LevelForStep(i)
+			lv.ranks = lv.ranks + 1
+		end
+	end
 	local hideSingle = tf.ShouldHideSingleRankNumbers and tf:ShouldHideSingleRankNumbers() or false
 	for btn in tf:EnumerateAllTalentButtons() do
 		local id = btn.GetNodeID and btn:GetNodeID()
@@ -333,7 +416,20 @@ function Rec:SyncOverlays(tf, m, steps)
 			o:SetFrameLevel(btn:GetFrameLevel() + 20)
 			o.nodeID = id
 			MuteButton(btn)
-			StyleOverlay(o, btn, n, s.ranks[id] or 0, StateFor(m, s, id, n, steps, cursor), hideSingle)
+			local r = s.ranks[id] or 0
+			local state
+			if previewing then
+				-- Nur geplante Talente farbig, alles andere ausgegraut
+				state = r >= n.maxRanks and "maxed" or (r > 0 and "normal" or "disabled")
+			else
+				state = StateFor(m, s, id, n, steps, cursor)
+			end
+			StyleOverlay(o, btn, n, r, state, hideSingle)
+			o.levels = levels[id]
+			local lv = levels[id]
+			o.Level:ClearAllPoints()
+			o.Level:SetPoint("TOP", o.Icon, "BOTTOM", 0, -2)
+			o.Level:SetText(lv and (lv.first == lv.last and tostring(lv.first) or (lv.first .. "-" .. lv.last)) or "")
 			o:Show()
 		end
 	end
@@ -361,13 +457,16 @@ keyFrame:SetScript("OnKeyDown", function(self, key)
 	if InCombatLockdown() then return end
 	if key == "ESCAPE" then
 		self:SetPropagateKeyboardInput(false)
-		Rec:Stop()
+		if recording then Rec:Stop() else Rec:StopPreview() end
 	else
 		self:SetPropagateKeyboardInput(true)
 	end
 end)
 
-ns:On("PLAYER_REGEN_DISABLED", function() Rec:Stop() end)
+ns:On("PLAYER_REGEN_DISABLED", function()
+	Rec:Stop()
+	Rec:StopPreview()
+end)
 
 ---------------------------------------------------------------- Rückfragen
 StaticPopupDialogs.MJTALENTSEQUENCE_OVERWRITE = {

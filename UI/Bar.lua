@@ -71,6 +71,11 @@ local function DecoratePanel(f, hidePieces, custom)
 	f.RecTint:SetColorTexture(0.6, 0.05, 0.05, 0.18)
 	f.RecTint:Hide()
 
+	f.PreviewTint = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+	f.PreviewTint:SetAllPoints()
+	f.PreviewTint:SetColorTexture(0.1, 0.3, 0.7, 0.18)
+	f.PreviewTint:Hide()
+
 	if custom then return end
 	local border = CreateFrame("Frame", nil, f, "NineSlicePanelTemplate")
 	NineSliceUtil.ApplyLayoutByName(border, "ButtonFrameTemplateNoPortrait")
@@ -335,6 +340,7 @@ function Bar:Create(tf)
 	tf:HookScript("OnShow", Queue)
 	tf:HookScript("OnHide", function()
 		ns.Recorder:Stop()
+		ns.Recorder:StopPreview(true)
 		Bar:HideTreeGlow()
 	end)
 	if tf.SetTab then
@@ -342,6 +348,7 @@ function Bar:Create(tf)
 			if ns.Recorder:IsRecording() and ns.Recorder.spec ~= Bar:CurrentSpec() then
 				ns.Recorder:Stop()
 			end
+			ns.Recorder:StopPreview(true)
 			Queue()
 		end)
 	end
@@ -405,6 +412,8 @@ local function SlotOnEnter(slot)
 	end
 	if ns.Recorder:IsRecording() then
 		GameTooltip:AddLine(L.SLOT_EDIT_HINT, 0.5, 0.5, 0.5, true)
+	elseif ns.Recorder:IsPreviewing() then
+		GameTooltip:AddLine(L.SLOT_PREVIEW_HINT, 0.5, 0.5, 0.5, true)
 	end
 	GameTooltip:AddLine(L.TOOLTIP_HINT, 0.5, 0.5, 0.5)
 	GameTooltip:Show()
@@ -423,6 +432,11 @@ local function SlotOnClick(slot, mouse)
 	local g = slot.group
 	if mouse == "LeftButton" and IsShiftKeyDown() then
 		Bar:ToggleTooltips(slot)
+	elseif g and ns.Recorder:IsPreviewing() and mouse == "LeftButton" then
+		-- Vorschau: Stand bis zu diesem Symbol; nochmal = ganze Sequenz
+		local R = ns.Recorder
+		R:SetPreviewUpto(R.previewUpto ~= g.last and g.last or nil)
+		if slot:IsMouseOver() and slot:IsShown() then SlotOnEnter(slot) end
 	elseif g and ns.Recorder:IsRecording() and slot:GetParent() ~= Bar.side then
 		if mouse == "RightButton" then
 			ns.Recorder:RemoveAt(g.last)
@@ -744,6 +758,10 @@ function Bar:OpenMenu(owner)
 		end)
 		if delete and delete.SetEnabled then delete:SetEnabled(#list > 1) end
 
+		root:CreateCheckbox(L.MENU_PREVIEW,
+			function() return ns.Recorder:IsPreviewing() end,
+			function() ns.Recorder:TogglePreview() end)
+
 		root:CreateDivider()
 		root:CreateButton(L.MENU_IMPORT, function() ns.ShowImport() end)
 		root:CreateButton(L.MENU_CHECK, function() ns.CheckRules() end)
@@ -1017,13 +1035,15 @@ function Bar:RefreshInternal()
 	f.Warn:SetShown(dev ~= nil)
 	f.Track:SetPoint("BOTTOMRIGHT", dev and -40 or -16, 6)
 
-	-- Aufnahme-Zustand
+	-- Aufnahme-Zustand (rot) bzw. Vorschau (blau)
+	local previewing = ns.Recorder:IsPreviewing()
 	f.RecTint:SetShown(recording)
+	f.PreviewTint:SetShown(previewing)
 	self:SetRecordState(f.RecordButton, recording)
 	self:SetRecordState(self.side.RecordButton, recording)
 
 	-- Minimal Footprint: kleine Seitenleiste; zum Aufnehmen immer die volle Leiste
-	if ns.db.minimal and not recording then
+	if ns.db.minimal and not recording and not previewing then
 		f:Hide()
 		self.side:Show()
 		self:RenderSide(groups, steps, nextIndex, unspent)
@@ -1034,7 +1054,7 @@ function Bar:RefreshInternal()
 	end
 
 	-- Aufnahme-Overlays bzw. Hervorhebung im Baum
-	if recording then
+	if recording or previewing then
 		self:HideTreeGlow()
 		ns.Recorder:SyncOverlays(tf, m, steps)
 	else
@@ -1060,6 +1080,7 @@ function Bar:RenderFull(groups, steps, recording, unspent)
 	local smallFont = icon < 24
 
 	local cursor = recording and ns.Recorder.cursor or nil
+	local previewUpto = ns.Recorder:IsPreviewing() and ns.Recorder.previewUpto or nil
 	local cursorX
 	for i, g in ipairs(groups) do
 		local slot = self:AcquireSlot(self.slots, f.Track, i)
@@ -1072,6 +1093,8 @@ function Bar:RenderFull(groups, steps, recording, unspent)
 			slot.Icon:SetAlpha(0.55)
 			if g.first == cursor then cursorX = (i - 1) * cell end
 		end
+		-- Vorschau bis zu einem Schritt: spätere Symbole blasser
+		if previewUpto and g.first > previewUpto then slot.Icon:SetAlpha(0.35) end
 	end
 	local mark = self.cursorMark
 	if cursorX then

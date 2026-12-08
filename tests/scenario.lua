@@ -775,3 +775,52 @@ check(lastErr():match("match your talent tree"), "Mehr Ränge als möglich: abge
 ns.DoImport("https://www.icy-veins.com/wow-forever/rogue-talent-calculator#tc-caaaaa")
 check(lastErr():match("breaks the talent rules at level 10") and #ns:GetSteps(1) == n6, "Regelverstoß: abgelehnt mit Stufe")
 ns.ICY_VEINS.rogue = realRogue
+
+---------------------------------------------------------------- 1.2.0: Vorschau der Sequenz im Baum
+tf:SetTab(1); tf:Show(); Flush()
+PURCHASED = { [102] = 2 }
+setSteps(S({ 101, 5 }, { 103, 2 }, { 201, 1 }))
+SetSetting("minimal", true); Flush()
+ns.bar:OpenMenu(bar.SettingsButton)
+check(MENU["Preview sequence in the tree"] and not MENU["Preview sequence in the tree"].get(), "Vorschau im Menü")
+MENU["Preview sequence in the tree"].set()
+check(Rec:IsPreviewing() and not Rec:IsRecording() and lastChat():match("Esc ends the preview"), "Vorschau startet mit Hinweis")
+check(MJTalentSequenceBar:IsShown() and not MJTalentSequenceSide:IsShown() and bar.PreviewTint:IsShown() and not bar.RecTint:IsShown(), "Vorschau nutzt die volle Leiste, blau getönt")
+st, o = state(101)
+check(st == "maxed" and o.Level:GetText() == "10-14" and o.Spend:GetText() == "5", "Geplantes Talent: voll, Stufen 10-14")
+st, o = state(103)
+check(st == "normal" and o.Level:GetText() == "15-16", "Teilweise geplant: Rang 2, Stufen 15-16")
+st, o = state(102)
+check(st == "disabled" and o.Level:GetText() == "" and o.Learned:GetText() == "2", "Nicht geplant: ausgegraut, schon gelernt sichtbar")
+check(FIND_OVERLAY(201).Level:GetText() == "17", "Andere Bäume ebenso")
+-- Klick auf ein Talent im Baum nimmt nichts auf
+local before = #ns:GetSteps(1)
+FIND_OVERLAY(105):GetScript("OnClick")(FIND_OVERLAY(105), "LeftButton")
+FIND_OVERLAY(101):GetScript("OnClick")(FIND_OVERLAY(101), "RightButton")
+check(#ns:GetSteps(1) == before, "Klicks im Baum ändern in der Vorschau nichts")
+-- Stand bis zu einem Symbol
+ns.bar.slots[1]:GetScript("OnClick")(ns.bar.slots[1], "LeftButton")
+check(Rec.previewUpto == 5 and state(103) == "disabled" and FIND_OVERLAY(103).Level:GetText() == "" and ns.bar.slots[2].Icon._alpha == 0.35, "Klick auf Symbol: Stand bis Stufe 14, spätere blasser")
+ns.bar.slots[1]:GetScript("OnClick")(ns.bar.slots[1], "LeftButton")
+check(Rec.previewUpto == nil and state(103) == "normal", "Nochmal: ganze Sequenz")
+-- Esc beendet, Blizzard-Teile wieder sichtbar
+Rec.keyFrame:GetScript("OnKeyDown")(Rec.keyFrame, "ESCAPE")
+check(not Rec:IsPreviewing() and not FIND_OVERLAY(101) and tf.buttons[101].SpendText._alpha == 1 and MJTalentSequenceSide:IsShown(), "Esc beendet Vorschau, alles zurückgesetzt, wieder kompakt")
+-- Aufnahme beendet die Vorschau, Tab-Wechsel / Fenster schließen / Kampf ebenso
+Rec:StartPreview(); Rec:Start()
+check(Rec:IsRecording() and not Rec:IsPreviewing() and not bar.PreviewTint:IsShown(), "Aufnahme beendet die Vorschau")
+Rec:Stop()
+Rec:StartPreview(); tf:SetTab(2); Flush()
+check(not Rec:IsPreviewing() and not FIND_OVERLAY(101), "Tab-Wechsel beendet die Vorschau")
+tf:SetTab(1); Flush()
+Rec:StartPreview(); tf:Hide()
+check(not Rec:IsPreviewing(), "Fenster schließen beendet die Vorschau")
+tf:Show(); Flush()
+Rec:StartPreview(); COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED")
+check(not Rec:IsPreviewing(), "Kampf beendet die Vorschau")
+Rec:StartPreview()
+check(not Rec:IsPreviewing() and lastErr():match("combat"), "Vorschau im Kampf abgelehnt")
+COMBAT = false
+SetSetting("minimal", false); Flush()
+PURCHASED = {}
+ns.bar:Refresh()

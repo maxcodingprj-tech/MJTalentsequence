@@ -113,3 +113,10 @@ L.SETTING_AUTO_ADJUST = "Automatisch an meine Skillung anpassen"
 L.SETTING_AUTO_ADJUST_TIP = "Weichen deine gelernten Talente von der Sequenz ab, zeigt die Leiste die an sie angepasste Fassung (gelernte Punkte zuerst, der Rest in seiner Reihenfolge). Die gespeicherte Sequenz bleibt unverändert."
 L.ADJUSTED_VIEW = "Angepasst an deine Skillung angezeigt – die gespeicherte Sequenz bleibt unverändert."
 L.IMPORT_UNKNOWN_TALENT = "Der Link enthält Talente, die diese Version des Addons noch nicht kennt. Nichts wurde importiert – bitte das Addon aktualisieren."
+
+-- Vorschau im Baum (1.2.0)
+L.MENU_PREVIEW = "Sequenz im Baum anzeigen (Vorschau)"
+L.PREVIEW_ON = "Vorschau: Der Baum zeigt deine Sequenz mit der Stufe je Talent. Klick auf ein Symbol in der Leiste zeigt den Stand bis zu dieser Stufe. Esc beendet die Vorschau."
+L.PREVIEW_PLANNED = "In der Sequenz: %s (Rang %d/%d)"
+L.PREVIEW_NOT_PLANNED = "Nicht in der Sequenz"
+L.SLOT_PREVIEW_HINT = "Klick: Baum bis hierher zeigen (nochmal: ganze Sequenz)"

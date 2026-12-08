@@ -113,3 +113,10 @@ L.SETTING_AUTO_ADJUST = "Adjust to my talents automatically"
 L.SETTING_AUTO_ADJUST_TIP = "If your learned talents differ from the sequence, the bar shows the sequence adjusted to them (learned points first, the rest in its order). The saved sequence itself stays unchanged."
 L.ADJUSTED_VIEW = "Shown adjusted to your talents – the saved sequence is unchanged."
 L.IMPORT_UNKNOWN_TALENT = "The link contains talents this version of the addon doesn't know yet. Nothing was imported – please update the addon."
+
+-- Vorschau im Baum (1.2.0)
+L.MENU_PREVIEW = "Preview sequence in the tree"
+L.PREVIEW_ON = "Preview: the tree shows your sequence with the level of each talent. Click an icon in the bar to see the state up to that level. Esc ends the preview."
+L.PREVIEW_PLANNED = "In the sequence: %s (rank %d/%d)"
+L.PREVIEW_NOT_PLANNED = "Not in the sequence"
+L.SLOT_PREVIEW_HINT = "Click: show the tree up to here (again: whole sequence)"
