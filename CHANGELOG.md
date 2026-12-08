@@ -2,27 +2,44 @@
 
 ## 1.2.0 (unreleased)
 
+### New
 - **Multiple sequences:** keep as many talent sequences per character as you like (levelling, respec plans,
   experiments). Primary and secondary spec each pick one, or share the same. Create, copy, rename, clear and
-  delete them from the menu. Your existing sequences become "Primary" and "Secondary".
-- **New menu button:** a small cog above the record button opens the menu. Everything is in there – sequences,
-  Wowhead import, rule check, Minimal Footprint, tooltips – so you never have to leave the talent window
-  (Blizzard's settings window closes it).
-- Right-clicking the record button no longer opens the menu; it sometimes ended up asking to record instead.
-- Wowhead import into a sequence that already has talents now offers *Replace* or *New sequence*. Imported
-  sequences are named after source and main tree (e.g. `WH-Combat`, `ICV-Assassination`), and you can type your own
-  name right away.
-- **Sequence vs. your talents:** if the talents you already have don't match the sequence (a point learned
+  delete them under *Manage sequences* in the menu. Your existing sequences become "Primary" and "Secondary".
+- **Preview a sequence in the tree:** *Preview sequence in the tree* (menu) shows the planned tree: planned
+  talents with their target rank and the levels they are learned at, everything else greyed out. Click an icon in
+  the bar to see the tree up to that level. Nothing can be changed during the preview; Esc ends it.
+- **Cog menu:** a small cog above the record button opens the menu. Everything is in there – sequences, preview,
+  import, display options, rule check – so you never have to leave the talent window (Blizzard's settings window
+  closes it).
+- **Sequence vs. your learned talents:** if the talents you already have don't match the sequence (a point learned
   earlier than planned, or points the sequence doesn't contain), a warning icon appears on the bar. Click it to
-  *Adjust* the sequence automatically: points you already have move to the front, the rest keeps its order. You
-  can also save the adjusted version as a new sequence. Switching, copying or importing a sequence asks right away.
-- **"Adjust to my talents automatically"** (menu and settings): the bar follows your learned talents without
-  touching the saved sequence – handy if you deviate a little but want to keep the original.
+  adjust the sequence: points you already have move to the front, the rest keeps its order. *Adjust a copy* keeps
+  the original. Switching, copying or importing a sequence asks right away.
+- **"Show adjusted to my learned talents"** (menu and settings): the bar follows your learned talents without
+  touching the saved sequence – handy if you deviate a little but want to keep the original. A blue info icon
+  shows when this is active.
 - **Import from Icy Veins:** links from the Icy Veins WoW Forever talent calculator (`…-talent-calculator#tc-…`)
   are imported with their exact order.
 - **Wowhead links without a talent order** can be imported now. If points are spread over several trees, you pick
   the tree to start with. The order is built tree by tree: single-point talents as soon as they unlock, then talents
   behind a prerequisite, prerequisites themselves, finishing started talents, otherwise top to bottom.
+- Importing into a sequence that already has talents offers *Replace* or *Import as new*. New imports are named
+  after source and main tree (e.g. `WH-Combat`, `ICV-Assassination`) and you can type your own name right away.
+
+### Improved
+- Clearer labels everywhere: menu entries name the sequence they act on (*Clear "Primary"…*), greyed-out entries
+  explain why, confirmation buttons say what they do (*Erase and record new*, *Replace*, *Adjust this one*).
+- The record button tooltip tells you what a click does right now (record, continue at n/51, edit, finish).
+- The bar shows how to end recording or preview (Esc), also in narrow windows.
+- Chat messages name the sequence (*Sequence "WH-Combat" saved: 51/51 points*).
+- Recording stopped by combat now says so – your points are kept.
+
+### Fixed
+- Right-clicking the record button no longer opens the menu; it sometimes ended up asking to record instead.
+- Confirmations that stay open while you switch sequences now always act on the sequence named in them.
+- Importing while recording ends the recording first.
+- Inspecting another player ends a running preview or recording.
 
 ## 1.1.0 (07.12.2026)
 

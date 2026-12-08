@@ -61,7 +61,7 @@ function Rec:Start(mode)
 		ns.Error(L.ERR_NO_CONFIG)
 		return
 	end
-	if previewing then self:StopPreview(true) end
+	if previewing then self:StopPreview() end
 	local steps = ns:GetSteps(spec)
 	if mode == "overwrite" then
 		wipe(steps)
@@ -88,7 +88,7 @@ function Rec:Stop()
 	self:ReleaseOverlays()
 	GameTooltip:Hide()
 	local n = #ns:GetSteps(self.spec)
-	if n > 0 then ns.Print(L.DONE:format(n, ns.MAX_POINTS)) end
+	if n > 0 then ns.Print(L.DONE:format(ns:SequenceName(self.spec), n, ns.MAX_POINTS)) end
 	ns.Sound("IG_MAINMENU_OPTION_CHECKBOX_OFF")
 	if ns.bar then ns.bar:Refresh() end
 end
@@ -464,6 +464,7 @@ keyFrame:SetScript("OnKeyDown", function(self, key)
 end)
 
 ns:On("PLAYER_REGEN_DISABLED", function()
+	if recording then ns.Print(L.REC_STOPPED_COMBAT) end
 	Rec:Stop()
 	Rec:StopPreview()
 end)

@@ -114,15 +114,17 @@ end
 
 -- Mehrere Sequenzen pro Charakter (ab 1.2.0): sequences = { {name, steps}, … }, active[1|2] = Index.
 -- Die Bäume gehören zur Klasse, deshalb kann jede Spec-Gruppe jede Sequenz verwenden.
+-- Rückgabe: bereinigte Liste + Zuordnung alter Index -> neuer Index (für die Auswahl je Spec)
 local function CleanSequences(list)
-	local out = {}
-	if type(list) ~= "table" then return out end
-	for _, seq in ipairs(list) do
+	local out, remap = {}, {}
+	if type(list) ~= "table" then return out, remap end
+	for i, seq in ipairs(list) do
 		if type(seq) == "table" then
 			out[#out + 1] = { name = CleanName(seq.name) or ns.L.SEQ_DEFAULT:format(#out + 1), steps = CleanSteps(seq.steps) }
+			remap[i] = #out
 		end
 	end
-	return out
+	return out, remap
 end
 
 local function SpecName(spec)
@@ -148,12 +150,13 @@ local function InitDB()
 	ns.cdb = c
 
 	local oldSpecs = CleanSpecs(c.specs)
-	c.sequences = CleanSequences(c.sequences)
+	local remap
+	c.sequences, remap = CleanSequences(c.sequences)
 	local active = type(c.active) == "table" and c.active or {}
 	c.active = {}
 	for _, spec in ipairs({ 1, 2 }) do
 		local i = active[spec]
-		if type(i) == "number" and c.sequences[i] then c.active[spec] = i end
+		if type(i) == "number" and remap[i] then c.active[spec] = remap[i] end
 	end
 	-- Umstellung 1.1 -> 1.2: Reihenfolge je Spec wird zur Sequenz „Primary“/„Secondary“
 	if c.specs ~= nil then
@@ -226,6 +229,32 @@ end
 -- Liste der Schritte { node = nodeID, spell = spellID } der aktiven Sequenz einer Spec-Gruppe
 function ns:GetSteps(specGroup)
 	return (self:GetSequence(specGroup)).steps
+end
+
+-- Nur nachsehen, nichts anlegen (Anzeige, Tooltips, Menü): Sequenz + Index oder nil
+function ns:PeekSequence(specGroup)
+	local i = self.cdb.active[specGroup]
+	local seq = i and self.cdb.sequences[i]
+	if seq then return seq, i end
+end
+
+local NO_STEPS = setmetatable({}, { __newindex = function() error("read-only") end })
+function ns:PeekSteps(specGroup)
+	local seq = self:PeekSequence(specGroup)
+	return seq and seq.steps or NO_STEPS
+end
+
+-- Index einer Sequenz (Tabelle) oder nil, falls sie inzwischen gelöscht wurde
+function ns:IndexOfSequence(seq)
+	for i, s in ipairs(self.cdb.sequences) do
+		if s == seq then return i end
+	end
+end
+
+-- Name der aktiven Sequenz zum Anzeigen (ohne etwas anzulegen)
+function ns:SequenceName(specGroup)
+	local seq = self:PeekSequence(specGroup)
+	return seq and seq.name or SpecName(specGroup)
 end
 
 function ns:SetActiveSequence(specGroup, index)

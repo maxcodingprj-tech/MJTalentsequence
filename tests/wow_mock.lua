@@ -78,7 +78,7 @@ ATLAS = {
 	["talents-node-square-green"] = { width = 44, height = 44 }, ["talents-node-square-ghost"] = { width = 44, height = 44 },
 	["talents-node-square-red"] = { width = 44, height = 44 }, ["talents-node-square-locked"] = { width = 44, height = 44 },
 	["talents-node-square-greenglow"] = { width = 60, height = 60 },
-	["Talents-Checkmark-c60"] = { width = 20, height = 15 }, ["QuestLog-icon-setting"] = { width = 15, height = 16 }, ["services-icon-warning"] = { width = 32, height = 32 }, ["UI-Frame-Metal-CornerBottomLeft"] = { width = 40, height = 40 }, ["_UI-Frame-Metal-EdgeBottom"] = { width = 32, height = 12 }, ["!UI-Frame-Metal-EdgeLeft"] = { width = 9, height = 64 },
+	["Talents-Checkmark-c60"] = { width = 20, height = 15 }, ["QuestLog-icon-setting"] = { width = 15, height = 16 }, ["services-icon-warning"] = { width = 42, height = 37 }, ["glueannouncementpopup-icon-info"] = { width = 21, height = 21 }, ["UI-Frame-Metal-CornerBottomLeft"] = { width = 40, height = 40 }, ["_UI-Frame-Metal-EdgeBottom"] = { width = 32, height = 12 }, ["!UI-Frame-Metal-EdgeLeft"] = { width = 9, height = 64 },
 }
 C_Texture = { GetAtlasInfo = function(a) return ATLAS[a] end }
 
@@ -97,21 +97,67 @@ function PlaySound() end
 YES, NO = "Yes", "No"
 StaticPopupDialogs = {}
 POPUP = nil
--- Wie StaticPopup_Show: text_arg1 wird mit string.format in den Text eingesetzt
-function StaticPopup_Show(w, arg1)
-	local d = StaticPopupDialogs[w]
-	assert(d, "unknown popup " .. tostring(w))
-	POPUP, POPUP_TEXT = w, d.text:format(arg1)
-	local box = New("EditBox")
-	POPUP_FRAME = New("Frame")
-	function POPUP_FRAME:GetEditBox() return box end
-	if d.OnShow then d.OnShow(POPUP_FRAME) end
+-- Wie Blizzard_StaticPopup (Branch forever): bis zu 4 Dialoge gleichzeitig; derselbe Dialog erneut gezeigt ->
+-- alter wird versteckt (OnHide) und mit "override" abgebrochen (OnCancel); dialog.data wird an OnShow/OnAccept/
+-- OnAlt/OnCancel/OnHide durchgereicht; nach Annehmen/Abbrechen versteckt sich der Dialog (OnHide).
+-- POPUP/POPUP_TEXT/POPUP_FRAME = oberster offener Dialog.
+POPUPS = {}
+local function TopPopup()
+	local d = POPUPS[#POPUPS]
+	POPUP, POPUP_TEXT, POPUP_FRAME, POPUP_DATA = d and d.which, d and d.text, d and d.frame, d and d.data
 end
+local function HidePopup(d)
+	for i, x in ipairs(POPUPS) do if x == d then table.remove(POPUPS, i) break end end
+	local info = StaticPopupDialogs[d.which]
+	if info.OnHide then info.OnHide(d.frame, d.data) end
+	TopPopup()
+end
+function StaticPopup_Show(w, arg1, arg2, data)
+	local info = StaticPopupDialogs[w]
+	assert(info, "unknown popup " .. tostring(w))
+	for _, d in ipairs(POPUPS) do
+		if d.which == w then
+			HidePopup(d)
+			if info.OnCancel then info.OnCancel(d.frame, d.data, "override") end
+			break
+		end
+	end
+	if #POPUPS >= 4 then if info.OnCancel then info.OnCancel(nil, data) end return nil end
+	local box = New("EditBox")
+	local frame = New("Frame")
+	function frame:GetEditBox() return box end
+	function box:GetParent() return frame end
+	local d = { which = w, frame = frame, data = data, text = info.text:format(arg1, arg2) }
+	function frame:Hide() HidePopup(d) end
+	frame.data = data
+	POPUPS[#POPUPS + 1] = d
+	TopPopup()
+	if info.OnShow then info.OnShow(frame, data) end
+	return frame
+end
+function ResetPopups() POPUPS = {}; TopPopup() end
+local function Top() local d = POPUPS[#POPUPS]; assert(d, "no popup open"); return d end
 -- text: Eingabe ins Textfeld (nur bei hasEditBox)
-function AcceptPopup(text) local w = POPUP; POPUP = nil; if text then POPUP_FRAME:GetEditBox():SetText(text) end; StaticPopupDialogs[w].OnAccept(POPUP_FRAME) end
-function AltPopup() local w = POPUP; POPUP = nil; StaticPopupDialogs[w].OnAlt(POPUP_FRAME) end
-function CancelPopup() local w = POPUP; POPUP = nil; if StaticPopupDialogs[w].OnCancel then StaticPopupDialogs[w].OnCancel(POPUP_FRAME) end end
-CANCEL, ACCEPT, OKAY = "Cancel", "Accept", "Okay"
+function AcceptPopup(text)
+	local d = Top()
+	if text then d.frame:GetEditBox():SetText(text) end
+	local keep = StaticPopupDialogs[d.which].OnAccept(d.frame, d.data)
+	if not keep then HidePopup(d) end
+end
+function EnterPopup(text)
+	local d = Top()
+	local box = d.frame:GetEditBox()
+	if text then box:SetText(text) end
+	StaticPopupDialogs[d.which].EditBoxOnEnterPressed(box, d.data)
+end
+function AltPopup() local d = Top(); StaticPopupDialogs[d.which].OnAlt(d.frame, d.data, "clicked"); HidePopup(d) end
+function CancelPopup()
+	local d = Top()
+	HidePopup(d)
+	if StaticPopupDialogs[d.which].OnCancel then StaticPopupDialogs[d.which].OnCancel(d.frame, d.data, "clicked") end
+end
+CANCEL, ACCEPT, OKAY, DELETE = "Cancel", "Accept", "Okay", "Delete"
+function GameTooltip_AddNormalLine(tt, text) TOOLTIP_LINES = TOOLTIP_LINES or {}; TOOLTIP_LINES[#TOOLTIP_LINES + 1] = text end
 function UnitClass() return "Rogue", "ROGUE" end
 GameTooltip = setmetatable({}, { __index = function() return function() end end })
 function GameTooltip_Hide() end
@@ -128,6 +174,8 @@ MenuUtil = { CreateContextMenu = function(owner, gen)
 	local function elem(t)
 		local e = setmetatable({ text = t, enabled = true }, { __index = compositor })
 		function e:SetEnabled(v) self.enabled = v end
+		function e:SetTooltip(fn) self.tooltipFn = fn end
+		function e:TooltipText() if not self.tooltipFn then return nil end TOOLTIP_LINES = {}; self.tooltipFn(GameTooltip, self); return table.concat(TOOLTIP_LINES, "\n") end
 		MENU[t] = e
 		MENU_ORDER[#MENU_ORDER + 1] = t
 		return e
@@ -139,11 +187,17 @@ MenuUtil = { CreateContextMenu = function(owner, gen)
 		CreateCheckbox = function(_, t, get, set) local e = elem(t); e.get, e.set = get, set; return e end,
 		CreateRadio = function(_, t, get, set) local e = elem(t); e.get, e.set = get, set; e.radio = true; return e end,
 	}
-	MENU_OPEN = true
+	MENU_OPEN, MENU_OWNER = true, owner
 	gen(owner, setmetatable({}, { __index = compositor }))
 	return {}
 end }
-Menu = { GetManager = function() return { IsAnyMenuOpen = function() return MENU_OPEN end, CloseMenus = function() MENU_OPEN = false end } end }
+-- GetOpenMenu liefert wie im Spiel ein Objekt mit GetOwnerRegion (der Frame aus CreateContextMenu)
+local openMenu = { GetOwnerRegion = function() return MENU_OWNER end }
+Menu = { GetManager = function() return {
+	IsAnyMenuOpen = function() return MENU_OPEN end,
+	CloseMenus = function() MENU_OPEN = false end,
+	GetOpenMenu = function() return MENU_OPEN and openMenu or nil end,
+} end }
 EventUtil = { ContinueOnAddOnLoaded = function(name, fn) PENDING_ADDON = fn end }
 PLAYERSPELLS_LOADED = false
 C_AddOns = { IsAddOnLoaded = function(n) return n == "Blizzard_PlayerSpells" and PLAYERSPELLS_LOADED end }

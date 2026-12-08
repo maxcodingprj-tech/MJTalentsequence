@@ -65,13 +65,11 @@ function ns.CheckRules()
 end
 
 ---------------------------------------------------------------- Import aus dem Wowhead-Talentrechner
-local pendingImport
 
 local function PopupEditBox(popup)
 	return (popup.GetEditBox and popup:GetEditBox()) or popup.editBox or popup.EditBox
 end
 
--- asNew: als eigene Sequenz anlegen und aktivieren, statt die aktive zu ersetzen
 -- Standardname eines Imports: Quelle + Baum mit den meisten Punkten, z. B. „WH-Assassination“, „ICV-Combat“
 function ns.ImportName(steps, source)
 	local m = ns.model
@@ -87,24 +85,34 @@ function ns.ImportName(steps, source)
 	return tree and (source .. "-" .. tree) or source
 end
 
--- asNew: als eigene Sequenz anlegen und aktivieren, statt die aktive zu ersetzen. Neue (oder bisher leere)
--- Sequenzen bekommen den Standardnamen und gleich die Frage nach einem eigenen Namen.
-local function ApplyImport(steps, spec, asNew, source)
-	local name = ns.ImportName(steps, source or "WH")
-	local fresh = asNew or #ns:GetSteps(spec) == 0
+-- data = { steps, spec, source, seq }: seq = Ziel beim Ersetzen (Tabelle, wie beim Öffnen der Rückfrage).
+-- asNew: als eigene Sequenz anlegen und aktivieren. Neue (oder bisher leere) Sequenzen bekommen den
+-- Standardnamen und gleich die Frage nach einem eigenen Namen; danach ggf. die Anpassen-Frage.
+local function ApplyImport(data, asNew)
+	ns.Recorder:Stop()
+	ns.Recorder:StopPreview(true)
+	local steps, spec = data.steps, data.spec
+	local name = ns.ImportName(steps, data.source or "WH")
+	local seq = data.seq
 	if asNew then
-		ns:SetActiveSequence(spec, ns:AddSequence(name, {}))
+		seq = ns.cdb.sequences[ns:AddSequence(name, {})]
+	elseif not seq then
+		seq = ns:GetSequence(spec)
+	elseif not ns:IndexOfSequence(seq) then
+		return   -- Ziel wurde inzwischen gelöscht
 	end
-	local seq, index = ns:GetSequence(spec)
-	if fresh and not asNew then ns:RenameSequence(index, name) end
+	local fresh = asNew or #seq.steps == 0
+	if fresh and not asNew then ns:RenameSequence(ns:IndexOfSequence(seq), name) end
+	ns:SetActiveSequence(spec, ns:IndexOfSequence(seq))
 	wipe(seq.steps)
 	for i, st in ipairs(steps) do seq.steps[i] = st end
-	ns.Print(L.IMPORTED:format(#steps, ns.MAX_POINTS))
-	if asNew then ns.Print(L.SEQ_CREATED:format(seq.name)) end
-	if ns.bar then ns.bar:OfferAdjust() end
-	if fresh and ns.bar then
-		ns.bar.pendingIndex = index
-		StaticPopup_Show("MJTALENTSEQUENCE_RENAME", seq.name)
+	ns.Print(L.IMPORTED:format(seq.name, #steps, ns.MAX_POINTS))
+	if not ns.bar then return end
+	if fresh then
+		ns.bar:Refresh()
+		StaticPopup_Show("MJTALENTSEQUENCE_NAME_IMPORT", seq.name, nil, { seq = seq, offerAdjust = true })
+	else
+		ns.bar:OfferAdjust()
 	end
 end
 
@@ -162,13 +170,14 @@ function ns.DoImport(text, firstTree)
 	ns.FinishImport(steps, spec, "WH")
 end
 
--- Fertige Schritte übernehmen: in eine leere Sequenz direkt, sonst Ersetzen / Neue Sequenz
+-- Fertige Schritte übernehmen: in eine leere Sequenz direkt, sonst Ersetzen / Als neue importieren
 function ns.FinishImport(steps, spec, source)
-	if #ns:GetSteps(spec) > 0 then
-		pendingImport = { steps = steps, spec = spec, source = source }
-		StaticPopup_Show("MJTALENTSEQUENCE_IMPORT_REPLACE", ns:GetSequence(spec).name)
+	local seq = ns:PeekSequence(spec)
+	local data = { steps = steps, spec = spec, source = source, seq = seq }
+	if seq and #seq.steps > 0 then
+		StaticPopup_Show("MJTALENTSEQUENCE_IMPORT_REPLACE", seq.name, nil, data)
 	else
-		ApplyImport(steps, spec, false, source)
+		ApplyImport(data, false)
 	end
 end
 
@@ -226,18 +235,20 @@ StaticPopupDialogs.MJTALENTSEQUENCE_IMPORT_REPLACE = {
 	text = L.CONFIRM_IMPORT_REPLACE,
 	button1 = L.BUTTON_REPLACE,
 	button2 = CANCEL,
-	button3 = L.BUTTON_IMPORT_NEW,
-	OnAccept = function()
-		if pendingImport then ApplyImport(pendingImport.steps, pendingImport.spec, false, pendingImport.source) end
-		pendingImport = nil
-	end,
-	OnAlt = function()
-		if pendingImport then ApplyImport(pendingImport.steps, pendingImport.spec, true, pendingImport.source) end
-		pendingImport = nil
-	end,
-	OnCancel = function() pendingImport = nil end,
+	button3 = L.BUTTON_IMPORT_AS_NEW,
+	OnAccept = function(_, data) if data then ApplyImport(data, false) end end,
+	OnAlt = function(_, data) if data then ApplyImport(data, true) end end,
 	timeout = 0,
 	whileDead = true,
 	hideOnEscape = true,
 	preferredIndex = 3,
 }
+
+-- Namensfrage direkt nach einem Import: wie Umbenennen, nur mit passendem Text
+do
+	local d = {}
+	for k, v in pairs(StaticPopupDialogs.MJTALENTSEQUENCE_RENAME) do d[k] = v end
+	d.text = L.IMPORT_NAME_PROMPT
+	d.button1 = L.BUTTON_SAVE_NAME
+	StaticPopupDialogs.MJTALENTSEQUENCE_NAME_IMPORT = d
+end

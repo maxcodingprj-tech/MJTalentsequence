@@ -131,8 +131,29 @@ allein ist auf CurseForge schon ein Classic-Addon).
   `<base>/<version>/<klasse>.json` → `talentGroups[].talents[]` mit `urlId` und `nodeId`; über alle Versionen auf
   Widersprüche prüfen, dann als `ns.ICY_VEINS[klasse][urlId] = nodeId` eintragen.
 
+- **Vorschau im Baum** (Wunsch 08.12.): Menü-Haken „Vorschau der Sequenz im Baum“. Nutzt die Overlays der Aufnahme:
+  geplante Talente voll/teilweise mit Zielrang und Stufen („10-14“), alles andere ausgegraut, Klicks im Baum tun
+  nichts. Klick auf ein Symbol der Leiste = Stand bis dort (spätere Symbole blasser), nochmal = ganze Sequenz.
+  Leiste blau getönt mit Hinweis „Esc: Vorschau beenden“; endet bei Esc, Aufnahme, Tab-Wechsel, Fenster zu, Kampf,
+  Inspect. Kompakt-Modus nutzt während der Vorschau die volle Leiste.
+- **UX-Prüfung** (eigener Agent, 08.12., gegen Blizzard-UI-Konventionen, Ziel „nirgends raten müssen“): Einheitliche
+  Begriffe („sequence“/„Sequenz“; „learned talents“/„gelernte Talente“), Menüeinträge nennen die Sequenz
+  (*„Primary“ leeren…*), ausgegraute Einträge erklären den Grund im Tooltip, Knöpfe sagen, was sie tun (*Löschen und
+  neu aufnehmen*, *Ersetzen*, *Als neue importieren*, *Diese anpassen* / *Kopie anpassen*), Menü gegliedert
+  (Sequenzen · Verwalten · Vorschau/Import · Anzeige · Diagnose), Aufnahme-Tooltip je Zustand (aufnehmen /
+  fortsetzen n/51 / bearbeiten / beenden), Esc-Hinweis auch bei schmalem Fenster, Chat nennt die Sequenz, Info-Symbol
+  (blau) statt Warnung bei „angepasst anzeigen“ (Klick öffnet das Menü mit der Option). Bewusst nicht umgesetzt:
+  Reihenfolge der Knöpfe in Rückfragen (Blizzard-Standard: Bestätigen links), Tastenkürzel, Gedankenstriche in Texten.
+- **Code-Review** (08.12.): Rückfragen tragen ihre Sequenz als `data` (StaticPopup reicht sie an alle Callbacks
+  weiter) – vorher konnte eine offene Rückfrage nach einem Wechsel die falsche Sequenz treffen, ein erneut geöffneter
+  Dialog (Blizzard bricht den alten mit „override“ ab) den Zustand löschen, zwei Rückfragen sich gegenseitig stören.
+  Import beendet Aufnahme/Vorschau; Ersetzen trifft die gezeigte Sequenz; Tooltips/Anzeige legen keine leere Sequenz
+  mehr an (`PeekSequence`/`PeekSteps`); Bereinigen der Daten verschiebt die Auswahl mit; Menü gehört dem
+  Talentfenster (`GetOpenMenu():GetOwnerRegion()`), damit es offen bleibt, wenn ein Haken die Leiste umschaltet;
+  Inspect beendet Vorschau und Aufnahme.
+
 ## SavedVariables
-- `MJTalentSequenceDB` (Account): `tooltips`, `minimal`, `version`, `legacyImported`.
+- `MJTalentSequenceDB` (Account): `tooltips`, `minimal`, `autoAdjust`, `version`, `legacyImported`, `gateCache`.
 - `MJTalentSequenceCharDB` (Charakter, `version = 2`): `sequences = { {name, steps = { {node, spell}, … }}, … }`,
   `active[1|2]` (Index), `legacyImported`. Bis 1.1 (`version = 1`): `specs[1|2].steps`.
 - Übernahme aus MJTalentPath: `## OptionalDeps: MJTalentPath`; solange der alte Ordner (als Stub nur mit den
@@ -141,7 +162,9 @@ allein ist auf CurseForge schon ein Classic-Addon).
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (243 Prüfungen, inkl. Locales-Vollständigkeit).
+  (293 Prüfungen, inkl. Locales-Vollständigkeit).
+- Ingame ab 1.2.0: **`docs/testplan.html`** (im Browser öffnen, Haken bleiben gespeichert) – alle Tests zum
+  Abhaken plus Screenshot-Aufgaben für die CurseForge-Seite. Bei jeder neuen Funktion dort ergänzen.
 - Ingame (BugSack offen):
   1. Login mit Stub → Chat-Hinweis „übernommen“, Leiste zeigt alte Reihenfolge.
   2. Neue Aufnahme auf einem Charakter mit schon vergebenen Punkten (Schwellen dürfen erst mit aufgenommenen Punkten
@@ -169,8 +192,8 @@ allein ist auf CurseForge schon ein Classic-Addon).
 - Ab 08.12.2026 Weiterentwicklung in Claude-Code-Sessions direkt in diesem Repo (Regeln: `CLAUDE.md`).
 - 1.2.0 (08.12.2026, Branch `claude/project-thread-idquul`): mehrere Sequenzen, Zahnrad-Menü, Rechtsklick-Fehler.
   Abgleich mit der Skillung (Anpassen + Option), Wowhead ohne Reihenfolge, Icy-Veins-Import (neue Datei in der TOC →
-  Neustart nötig). Smoke-Test grün (239 Prüfungen),
-  **Ingame-Test steht aus**.
+  Neustart nötig), Vorschau im Baum, UX-Prüfung und Code-Review umgesetzt. Smoke-Test grün (293 Prüfungen),
+  **Ingame-Test (`docs/testplan.html`) steht aus**.
 
 ## Offen
 1. Ingame-Test 1.1.0 (Import mit echtem Link, Einfügemarke, Abzeichen), danach Tag `v1.1.0`.
@@ -179,4 +202,5 @@ allein ist auf CurseForge schon ein Classic-Addon).
 3. ~~Icy-Veins-Import~~ – erledigt in 1.2.0, im Spiel bestätigt (08.12.).
 4. Rahmen der Leiste passt noch nicht ganz zum Fenster-Rahmen.
 5. Idee: Export/Import als Text, um Reihenfolgen zu teilen.
-6. Ingame-Test 1.2.0 (Testplan Punkt 6), danach nach `main` und Tag.
+6. Ingame-Test 1.2.0 (`docs/testplan.html`), danach Release: Branch nach `main` mergen, Tag `v1.2.0` (1.1.0 wurde nie
+   getaggt – sein Inhalt geht mit 1.2.0 raus), Screenshots aus dem Testplan auf CurseForge hochladen.

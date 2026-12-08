@@ -205,10 +205,20 @@ function Bar:CreateRecordButton(parent, anchor)
 	rec:SetScript("OnEnter", function(btn)
 		if not ns.db.tooltips then return end
 		GameTooltip:SetOwner(btn, anchor or "ANCHOR_LEFT")
-		GameTooltip:SetText(ns.Recorder:IsRecording() and L.TOOLTIP_STOP or L.TOOLTIP_RECORD)
-		GameTooltip:AddLine(L.SEQ_CURRENT:format(ns:GetSequence(Bar:ShownSpec()).name), 1, 0.82, 0)
+		local spec = Bar:ShownSpec()
+		local n = #ns:PeekSteps(spec)
+		local title = L.TOOLTIP_RECORD
+		if ns.Recorder:IsRecording() then
+			title = L.TOOLTIP_STOP
+		elseif n >= ns.MAX_POINTS then
+			title = L.TOOLTIP_EDIT
+		elseif n > 0 then
+			title = L.TOOLTIP_CONTINUE:format(n, ns.MAX_POINTS)
+		end
+		GameTooltip:SetText(title)
+		GameTooltip:AddLine(L.SEQ_CURRENT:format(ns:SequenceName(spec)), 1, 0.82, 0)
 		if Bar.adjustedView and not ns.Recorder:IsRecording() then GameTooltip:AddLine(L.ADJUSTED_VIEW, 0.45, 0.75, 1, true) end
-		GameTooltip:AddLine(L.TOOLTIP_RECORD_HINT, 0.5, 0.5, 0.5)
+		GameTooltip:AddLine(L.TOOLTIP_HINT, 0.5, 0.5, 0.5)
 		GameTooltip:Show()
 	end)
 	rec:SetScript("OnLeave", GameTooltip_Hide)
@@ -251,8 +261,9 @@ function Bar:CreateSettingsButton(parent, anchor)
 		if not ns.db.tooltips then return end
 		GameTooltip:SetOwner(btn, anchor or "ANCHOR_LEFT")
 		GameTooltip:SetText(L.TOOLTIP_MENU)
-		GameTooltip:AddLine(L.SEQ_CURRENT:format(ns:GetSequence(Bar:ShownSpec()).name), 1, 0.82, 0)
-		GameTooltip:AddLine(L.TOOLTIP_MENU_HINT, 0.5, 0.5, 0.5)
+		GameTooltip:AddLine(L.SEQ_CURRENT:format(ns:SequenceName(Bar:ShownSpec())), 1, 0.82, 0)
+		GameTooltip:AddLine(L.TOOLTIP_MENU_HINT, 0.5, 0.5, 0.5, true)
+		GameTooltip:AddLine(L.TOOLTIP_HINT, 0.5, 0.5, 0.5)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", GameTooltip_Hide)
@@ -319,6 +330,10 @@ function Bar:Create(tf)
 	track:SetPoint("TOPLEFT", TRACK_LEFT, -9)
 	track:SetPoint("BOTTOMRIGHT", -16, 6)
 	track:SetFrameLevel(f:GetFrameLevel() + 3)
+
+	f.ModeHint = track:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	f.ModeHint:SetJustifyH("LEFT")
+	f.ModeHint:Hide()
 
 	f.Empty = track:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 	f.Empty:SetJustifyH("LEFT")
@@ -389,8 +404,9 @@ end
 
 ---------------------------------------------------------------- Symbole
 local function SlotOnEnter(slot)
-	if not ns.db.tooltips or not slot.group then return end
 	local g = slot.group
+	-- Rote Schritte erklären sich immer (auch bei ausgeschalteten Tooltips)
+	if not g or not (ns.db.tooltips or g.invalid) then return end
 	GameTooltip:SetOwner(slot, slot:GetParent() == Bar.side and "ANCHOR_LEFT" or "ANCHOR_TOP")
 	if g.spell then
 		GameTooltip:SetSpellByID(g.spell)
@@ -415,7 +431,6 @@ local function SlotOnEnter(slot)
 	elseif ns.Recorder:IsPreviewing() then
 		GameTooltip:AddLine(L.SLOT_PREVIEW_HINT, 0.5, 0.5, 0.5, true)
 	end
-	GameTooltip:AddLine(L.TOOLTIP_HINT, 0.5, 0.5, 0.5)
 	GameTooltip:Show()
 end
 
@@ -544,10 +559,10 @@ function Bar:CreateSidePanel()
 	e.Border:SetPoint("TOP", 0, 4)
 	SetScaledAtlas(e.Border, SQUARE.ghost, 30)
 	e.Border:SetAlpha(0.6)
+	-- Einzige Erklärung im leeren Kompakt-Modus -> immer an
 	e:SetScript("OnEnter", function(frame)
-		if not ns.db.tooltips then return end
 		GameTooltip:SetOwner(frame, "ANCHOR_LEFT")
-		GameTooltip:SetText(L.EMPTY, 1, 1, 1, 1, true)
+		GameTooltip:SetText(L.EMPTY_SIDE, 1, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	e:SetScript("OnLeave", GameTooltip_Hide)
@@ -609,13 +624,11 @@ function Bar:RenderSide(groups, steps, nextIndex, unspent)
 		s.Done:Hide()
 	end
 	-- Sequenz weicht von der Skillung ab: Warnsymbol
-	if self.deviation then
+	self:SetWarnMode(s.Warn, self.warnMode)
+	if self.warnMode then
 		s.Warn:ClearAllPoints()
 		s.Warn:SetPoint("TOP", 1, y - 2)
-		s.Warn:Show()
 		y = y - 24
-	else
-		s.Warn:Hide()
 	end
 	local height = -y + 4
 	if height ~= s.layoutHeight then
@@ -685,15 +698,23 @@ end
 
 ---------------------------------------------------------------- Menü
 -- Alles Wichtige direkt hier, damit man das Talentfenster nicht verlassen muss: Sequenz wählen und
--- verwalten, Import, Regel-Prüfung, Anzeige-Optionen.
+-- verwalten, Vorschau, Import, Anzeige-Optionen, Diagnose.
 local function MenuManager()
 	return Menu and Menu.GetManager and Menu.GetManager()
 end
 
-function Bar:ToggleMenu(owner)
+-- Unser Menü offen? (gehört dem Talentfenster und wurde von diesem Knopf geöffnet)
+function Bar:IsMenuOpenFrom(owner)
 	local mgr = MenuManager()
-	if mgr and mgr.IsAnyMenuOpen and mgr:IsAnyMenuOpen() and self.menuOwner == owner then
-		mgr:CloseMenus()
+	local open = mgr and mgr.GetOpenMenu and mgr:GetOpenMenu()
+	if not open then return false end
+	local region = open.GetOwnerRegion and open:GetOwnerRegion()
+	return region == self.tf and self.menuOwner == owner
+end
+
+function Bar:ToggleMenu(owner)
+	if self:IsMenuOpenFrom(owner) then
+		MenuManager():CloseMenus()
 		self.menuOwner = nil
 		return
 	end
@@ -710,12 +731,12 @@ end
 
 function Bar:NewSequence(spec, copy)
 	ns.Recorder:Stop()
-	local cur = ns:GetSequence(spec)
+	local cur = ns:PeekSequence(spec)
 	local steps = {}
-	if copy then
+	if copy and cur then
 		for i, st in ipairs(cur.steps) do steps[i] = { node = st.node, spell = st.spell } end
 	end
-	local name = copy and L.SEQ_COPY_NAME:format(cur.name) or L.SEQ_DEFAULT:format(#ns:Sequences() + 1)
+	local name = (copy and cur) and L.SEQ_COPY_NAME:format(cur.name) or L.SEQ_DEFAULT:format(#ns:Sequences() + 1)
 	local index = ns:AddSequence(name, steps)
 	ns:SetActiveSequence(spec, index)
 	ns.Print(L.SEQ_CREATED:format(ns.cdb.sequences[index].name))
@@ -723,66 +744,84 @@ function Bar:NewSequence(spec, copy)
 	return index
 end
 
+-- Grund als Tooltip an einem (ausgegrauten) Menüeintrag
+local function Tip(element, text)
+	if element and element.SetTooltip and text then
+		element:SetTooltip(function(tooltip) GameTooltip_AddNormalLine(tooltip, text, true) end)
+	end
+end
+
+local function Enable(element, enabled, reason)
+	if element and element.SetEnabled then element:SetEnabled(enabled) end
+	if not enabled then Tip(element, reason) end
+end
+
 function Bar:OpenMenu(owner)
 	local spec = self:ShownSpec()
-	local seq, current = ns:GetSequence(spec)
+	local seq = ns:PeekSequence(spec)
 	local list = ns:Sequences()
-	local hasSteps = #seq.steps > 0
+	local hasSteps = seq and #seq.steps > 0
+	local other = ns.cdb.active[3 - spec]
 	self.menuOwner = owner
-	MenuUtil.CreateContextMenu(owner, function(_, root)
+	-- Besitzer ist das Talentfenster: Das Menü bleibt offen, auch wenn ein Haken die Leiste umschaltet
+	MenuUtil.CreateContextMenu(self.tf, function(_, root)
 		root:CreateTitle(ns.TITLE)
 
-		-- Sequenzen dieser Spec-Gruppe
+		-- Aktive Sequenz dieser Spec-Gruppe
 		root:CreateTitle(spec == 2 and L.SEQ_FOR_SECONDARY or L.SEQ_FOR_PRIMARY)
-		for i, s in ipairs(list) do
-			root:CreateRadio(L.SEQ_ENTRY:format(s.name, #s.steps, ns.MAX_POINTS),
+		for i, q in ipairs(list) do
+			local text = L.SEQ_ENTRY:format(q.name, #q.steps, ns.MAX_POINTS)
+			if other == i then text = text .. "  " .. (spec == 2 and L.SEQ_ALSO_PRIMARY or L.SEQ_ALSO_SECONDARY) end
+			root:CreateRadio(text,
 				function() return ns.cdb.active[spec] == i end,
 				function() Bar:SelectSequence(spec, i) end)
 		end
+
 		local manage = root:CreateButton(L.MENU_MANAGE)
 		manage:CreateButton(L.MENU_SEQ_NEW, function() Bar:NewSequence(spec, false) end)
-		local copy = manage:CreateButton(L.MENU_SEQ_COPY, function() Bar:NewSequence(spec, true) end)
-		if copy and copy.SetEnabled then copy:SetEnabled(hasSteps) end
-		manage:CreateButton(L.MENU_SEQ_RENAME, function()
-			Bar.pendingIndex = current
-			StaticPopup_Show("MJTALENTSEQUENCE_RENAME", seq.name)
-		end)
-		local clear = manage:CreateButton(L.MENU_CLEAR, function()
-			Bar.pendingIndex = current
-			StaticPopup_Show("MJTALENTSEQUENCE_CLEAR", seq.name)
-		end)
-		if clear and clear.SetEnabled then clear:SetEnabled(hasSteps) end
-		local delete = manage:CreateButton(L.MENU_SEQ_DELETE, function()
-			Bar.pendingIndex = current
-			StaticPopup_Show("MJTALENTSEQUENCE_DELETE", seq.name)
-		end)
-		if delete and delete.SetEnabled then delete:SetEnabled(#list > 1) end
+		local name = seq and seq.name or ns:SequenceName(spec)
+		Enable(manage:CreateButton(L.MENU_SEQ_COPY:format(name), function() Bar:NewSequence(spec, true) end),
+			hasSteps, L.MENU_DISABLED_EMPTY)
+		manage:CreateDivider()
+		Enable(manage:CreateButton(L.MENU_SEQ_RENAME:format(name), function()
+			StaticPopup_Show("MJTALENTSEQUENCE_RENAME", seq.name, nil, { seq = seq })
+		end), seq ~= nil, L.MENU_DISABLED_EMPTY)
+		Enable(manage:CreateButton(L.MENU_CLEAR:format(name), function()
+			StaticPopup_Show("MJTALENTSEQUENCE_CLEAR", seq.name, nil, { seq = seq })
+		end), hasSteps, L.MENU_DISABLED_EMPTY)
+		Enable(manage:CreateButton(L.MENU_SEQ_DELETE:format(name), function()
+			StaticPopup_Show("MJTALENTSEQUENCE_DELETE", seq.name, nil, { seq = seq })
+		end), seq ~= nil and #list > 1, L.MENU_DISABLED_LAST)
 
-		root:CreateCheckbox(L.MENU_PREVIEW,
+		root:CreateDivider()
+		Enable(root:CreateCheckbox(L.MENU_PREVIEW,
 			function() return ns.Recorder:IsPreviewing() end,
-			function() ns.Recorder:TogglePreview() end)
-
-		root:CreateDivider()
+			function() ns.Recorder:TogglePreview() end), hasSteps or ns.Recorder:IsPreviewing(), L.MENU_DISABLED_EMPTY)
 		root:CreateButton(L.MENU_IMPORT, function() ns.ShowImport() end)
-		root:CreateButton(L.MENU_CHECK, function() ns.CheckRules() end)
 
 		root:CreateDivider()
-		root:CreateCheckbox(L.SETTING_MINIMAL,
+		root:CreateTitle(L.MENU_DISPLAY)
+		Tip(root:CreateCheckbox(L.SETTING_MINIMAL,
 			function() return ns.db.minimal end,
-			function() ns.SetOption("minimal", not ns.db.minimal) end)
-		root:CreateCheckbox(L.MENU_TOOLTIPS,
+			function() ns.SetOption("minimal", not ns.db.minimal) end), L.SETTING_MINIMAL_TIP)
+		Tip(root:CreateCheckbox(L.MENU_TOOLTIPS,
 			function() return ns.db.tooltips end,
-			function() ns.SetOption("tooltips", not ns.db.tooltips) end)
-		root:CreateCheckbox(L.SETTING_AUTO_ADJUST,
+			function() ns.SetOption("tooltips", not ns.db.tooltips) end), L.SETTING_TOOLTIPS_TIP)
+		Tip(root:CreateCheckbox(L.SETTING_AUTO_ADJUST,
 			function() return ns.db.autoAdjust end,
-			function() ns.SetOption("autoAdjust", not ns.db.autoAdjust) end)
+			function() ns.SetOption("autoAdjust", not ns.db.autoAdjust) end), L.SETTING_AUTO_ADJUST_TIP)
+
+		root:CreateDivider()
+		Tip(root:CreateButton(L.MENU_CHECK, function() ns.CheckRules() end), L.MENU_CHECK_TIP)
 	end)
 end
 
 ---------------------------------------------------------------- Abgleich mit der Skillung
--- Warnsymbol: Die Sequenz passt nicht (mehr) zu den schon gelernten Talenten. Klick bietet „Automatisch anpassen“ an:
+-- Warnsymbol: Die Sequenz passt nicht (mehr) zu den schon gelernten Talenten. Klick bietet „Anpassen“ an:
 -- gelernte Punkte rücken nach vorne, der Rest der Sequenz bleibt in seiner Reihenfolge (Model.Adjust).
+-- Bei der Option „angepasst anzeigen“ steht dort stattdessen ein blaues Info-Symbol.
 local WARN_ATLAS = "services-icon-warning"
+local INFO_ATLAS = "glueannouncementpopup-icon-info"
 
 local function DeviationLines(info)
 	local lines = {}
@@ -806,17 +845,28 @@ function Bar:CreateWarnButton(parent, anchor)
 	b.Hover:SetAllPoints()
 	b.Hover:SetBlendMode("ADD")
 	b.Hover:SetAlpha(0.4)
-	b:SetScript("OnClick", function()
+	b:SetScript("OnClick", function(btn)
 		GameTooltip:Hide()
-		Bar:ShowAdjust()
+		if btn.mode == "info" then
+			Bar:ToggleMenu(btn)
+		else
+			Bar:ShowAdjust()
+		end
 	end)
+	-- Erklärt einen Zustand -> immer an, auch bei ausgeschalteten Tooltips
 	b:SetScript("OnEnter", function(btn)
-		local info = Bar.deviation
-		if not ns.db.tooltips or not info then return end
 		GameTooltip:SetOwner(btn, anchor or "ANCHOR_TOP")
-		GameTooltip:SetText(L.DEV_TITLE, 1, 0.82, 0)
-		for _, line in ipairs(DeviationLines(info)) do GameTooltip:AddLine(line, 1, 1, 1, true) end
-		GameTooltip:AddLine(L.DEV_CLICK, 0.1, 1, 0.1, true)
+		if btn.mode == "info" then
+			GameTooltip:SetText(L.ADJUSTED_VIEW_TITLE, 0.45, 0.75, 1)
+			GameTooltip:AddLine(L.ADJUSTED_VIEW, 1, 1, 1, true)
+			GameTooltip:AddLine(L.ADJUSTED_VIEW_CLICK, 0.5, 0.5, 0.5, true)
+		else
+			local info = Bar.deviation
+			if not info then return end
+			GameTooltip:SetText(L.DEV_TITLE, 1, 0.82, 0)
+			for _, line in ipairs(DeviationLines(info)) do GameTooltip:AddLine(line, 1, 1, 1, true) end
+			GameTooltip:AddLine(L.DEV_CLICK, 0.1, 1, 0.1, true)
+		end
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", GameTooltip_Hide)
@@ -824,13 +874,26 @@ function Bar:CreateWarnButton(parent, anchor)
 	return b
 end
 
--- Rückfrage „Automatisch anpassen“ für die Sequenz des angezeigten Tabs (nur, wenn sie abweicht)
+-- mode: "warn" (Abweichung), "info" (angepasste Anzeige) oder nil (nichts)
+function Bar:SetWarnMode(b, mode)
+	b.mode = mode
+	if mode then
+		local atlas = mode == "info" and INFO_ATLAS or WARN_ATLAS
+		b.Icon:SetAtlas(atlas)
+		b.Hover:SetAtlas(atlas)
+	end
+	b:SetShown(mode ~= nil)
+end
+
+-- Rückfrage „Anpassen“ für die Sequenz des angezeigten Tabs (nur, wenn sie abweicht)
 function Bar:ShowAdjust()
 	local info = self.deviation
 	if not info or ns.Recorder:IsRecording() then return end
-	self.adjustSpec = self:CurrentSpec()
+	local spec = self:CurrentSpec()
+	local seq = ns:PeekSequence(spec)
+	if not seq then return end
 	local text = L.DEV_TITLE .. "\n\n" .. table.concat(DeviationLines(info), "\n") .. "\n\n" .. L.ADJUST_EXPLAIN
-	StaticPopup_Show("MJTALENTSEQUENCE_ADJUST", text)
+	StaticPopup_Show("MJTALENTSEQUENCE_ADJUST", text, nil, { spec = spec, seq = seq })
 end
 
 -- Nach Wechsel, Kopie oder Import: bei Abweichung gleich nachfragen
@@ -840,22 +903,24 @@ function Bar:OfferAdjust()
 	if self.deviation then self:ShowAdjust() end
 end
 
-function Bar:ApplyAdjust(asNew)
-	local spec = self.adjustSpec
-	self.adjustSpec = nil
-	if not spec or spec ~= self:CurrentSpec() or not self.tf:IsShown() then return end
+-- data = { spec, seq } vom Öffnen der Rückfrage: Es wird genau diese Sequenz angepasst
+function Bar:ApplyAdjust(data, asNew)
+	if not data or not ns:IndexOfSequence(data.seq) then return end
+	if data.spec ~= self:CurrentSpec() or not self.tf:IsShown() then return end
 	ns.Recorder:Stop()
-	local seq = ns:GetSequence(spec)
+	local seq = data.seq
 	local out, info = ns.Model.Adjust(ns.Model.Build(self.tf), seq.steps)
 	if not out or not info.changed then return end
 	if asNew then
-		ns:SetActiveSequence(spec, ns:AddSequence(L.SEQ_ADJUSTED_NAME:format(seq.name), out))
-		ns.Print(L.SEQ_CREATED:format(ns:GetSequence(spec).name))
+		local index = ns:AddSequence(L.SEQ_ADJUSTED_NAME:format(seq.name), out)
+		ns:SetActiveSequence(data.spec, index)
+		seq = ns.cdb.sequences[index]
+		ns.Print(L.SEQ_CREATED:format(seq.name))
 	else
 		wipe(seq.steps)
 		for i, st in ipairs(out) do seq.steps[i] = st end
 	end
-	ns.Print(L.ADJUSTED:format(ns:GetSequence(spec).name, #out, ns.MAX_POINTS))
+	ns.Print(L.ADJUSTED:format(seq.name, #out, ns.MAX_POINTS))
 	self:Refresh()
 end
 
@@ -863,54 +928,54 @@ StaticPopupDialogs.MJTALENTSEQUENCE_ADJUST = {
 	text = "%s",
 	button1 = L.BUTTON_ADJUST,
 	button2 = CANCEL,
-	button3 = L.BUTTON_IMPORT_NEW,
-	OnAccept = function() Bar:ApplyAdjust(false) end,
-	OnAlt = function() Bar:ApplyAdjust(true) end,
-	OnCancel = function() Bar.adjustSpec = nil end,
+	button3 = L.BUTTON_ADJUST_COPY,
+	OnAccept = function(_, data) Bar:ApplyAdjust(data, false) end,
+	OnAlt = function(_, data) Bar:ApplyAdjust(data, true) end,
 	timeout = 0,
 	whileDead = true,
 	hideOnEscape = true,
 	preferredIndex = 3,
 }
 
--- Laufende Aufnahme wird vor jedem Wechsel/Löschen beendet (sie gehört zur bisherigen Sequenz).
--- Rückfragen zum Verwalten (Index wird beim Öffnen gemerkt, damit ein Wechsel dazwischen nichts verwechselt)
+-- Rückfragen zum Verwalten: Die Sequenz (Tabelle) steckt in den Daten der Rückfrage, so trifft eine noch offene
+-- Rückfrage nie eine andere Sequenz als die, deren Namen sie zeigt. Gelöscht -> nichts tun.
 local function PopupEditBox(popup)
 	return (popup.GetEditBox and popup:GetEditBox()) or popup.editBox or popup.EditBox
 end
 
-local function DoRename(text)
-	local i = Bar.pendingIndex
-	Bar.pendingIndex = nil
+local function DoRename(data, text)
+	local i = data and ns:IndexOfSequence(data.seq)
 	if i and ns:RenameSequence(i, text) then Bar:Refresh() end
 end
 
 StaticPopupDialogs.MJTALENTSEQUENCE_RENAME = {
 	text = L.SEQ_RENAME_PROMPT,
-	button1 = ACCEPT or OKAY,
+	button1 = L.BUTTON_RENAME,
 	button2 = CANCEL,
 	hasEditBox = true,
 	maxLetters = ns.MAX_NAME,
-	OnShow = function(self)
+	OnShow = function(self, data)
 		local eb = PopupEditBox(self)
-		local seq = Bar.pendingIndex and ns.cdb.sequences[Bar.pendingIndex]
 		if eb then
-			eb:SetText(seq and seq.name or "")
+			eb:SetText(data and data.seq and data.seq.name or "")
 			eb:SetFocus()
 			if eb.HighlightText then eb:HighlightText() end
 		end
 	end,
-	OnAccept = function(self)
+	OnAccept = function(self, data)
 		local eb = PopupEditBox(self)
-		DoRename(eb and eb:GetText() or "")
+		DoRename(data, eb and eb:GetText() or "")
 	end,
-	EditBoxOnEnterPressed = function(self)
+	EditBoxOnEnterPressed = function(self, data)
 		local text = self:GetText()
 		self:GetParent():Hide()
-		DoRename(text)
+		DoRename(data, text)
 	end,
 	EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
-	OnCancel = function() Bar.pendingIndex = nil end,
+	-- Nach einem Import erst den Namen, dann (bei Abweichung) die Anpassen-Frage
+	OnHide = function(_, data)
+		if data and data.offerAdjust and ns.bar then C_Timer.After(0, function() ns.bar:OfferAdjust() end) end
+	end,
 	timeout = 0,
 	whileDead = true,
 	hideOnEscape = true,
@@ -919,18 +984,16 @@ StaticPopupDialogs.MJTALENTSEQUENCE_RENAME = {
 
 StaticPopupDialogs.MJTALENTSEQUENCE_CLEAR = {
 	text = L.CONFIRM_CLEAR,
-	button1 = YES,
-	button2 = NO,
-	OnAccept = function()
-		local seq = Bar.pendingIndex and ns.cdb.sequences[Bar.pendingIndex]
-		Bar.pendingIndex = nil
-		if seq then
+	button1 = L.BUTTON_CLEAR,
+	button2 = CANCEL,
+	OnAccept = function(_, data)
+		local seq = data and data.seq
+		if seq and ns:IndexOfSequence(seq) then
 			ns.Recorder:Stop()
 			wipe(seq.steps)
 			Bar:Refresh()
 		end
 	end,
-	OnCancel = function() Bar.pendingIndex = nil end,
 	timeout = 0,
 	whileDead = true,
 	hideOnEscape = true,
@@ -939,18 +1002,17 @@ StaticPopupDialogs.MJTALENTSEQUENCE_CLEAR = {
 
 StaticPopupDialogs.MJTALENTSEQUENCE_DELETE = {
 	text = L.CONFIRM_DELETE,
-	button1 = YES,
-	button2 = NO,
-	OnAccept = function()
-		local i = Bar.pendingIndex
-		Bar.pendingIndex = nil
+	button1 = DELETE or L.BUTTON_DELETE,
+	button2 = CANCEL,
+	OnAccept = function(_, data)
+		local i = data and ns:IndexOfSequence(data.seq)
 		if i and #ns:Sequences() > 1 then
 			ns.Recorder:Stop()
+			ns.Recorder:StopPreview(true)
 			ns:DeleteSequence(i)
 			Bar:Refresh()
 		end
 	end,
-	OnCancel = function() Bar.pendingIndex = nil end,
 	timeout = 0,
 	whileDead = true,
 	hideOnEscape = true,
@@ -997,6 +1059,8 @@ function Bar:RefreshInternal()
 		f:Hide()
 		self.side:Hide()
 		self:HideTreeGlow()
+		ns.Recorder:Stop()
+		ns.Recorder:StopPreview(true)
 		ns.Recorder:ReleaseOverlays()
 		return
 	end
@@ -1004,7 +1068,7 @@ function Bar:RefreshInternal()
 	local m = ns.Model.Build(tf)
 	ns.model = m
 	local recording = ns.Recorder:IsRecording()
-	local stored = ns:GetSteps(recording and ns.Recorder.spec or self:CurrentSpec())
+	local stored = recording and ns:GetSteps(ns.Recorder.spec) or ns:PeekSteps(self:CurrentSpec())
 	local steps = stored
 
 	-- Abgleich mit der echten Skillung (beim Aufnehmen zählt nur die Aufnahme). Mit „Automatisch anpassen“ wird
@@ -1022,6 +1086,7 @@ function Bar:RefreshInternal()
 	end
 	self.deviation = dev
 	self.adjustedView = steps ~= stored
+	self.warnMode = dev and "warn" or (self.adjustedView and "info" or nil)
 
 	local done, nextIndex
 	if recording then
@@ -1032,8 +1097,8 @@ function Bar:RefreshInternal()
 	local unspent = ns.Model.UnspentPoints(m)
 	local groups = BuildGroups(m, steps, done, nextIndex, ns.Model.Validate(m, steps), unspent)
 
-	f.Warn:SetShown(dev ~= nil)
-	f.Track:SetPoint("BOTTOMRIGHT", dev and -40 or -16, 6)
+	self:SetWarnMode(f.Warn, self.warnMode)
+	f.Track:SetPoint("BOTTOMRIGHT", self.warnMode and -40 or -16, 6)
 
 	-- Aufnahme-Zustand (rot) bzw. Vorschau (blau)
 	local previewing = ns.Recorder:IsPreviewing()
@@ -1133,12 +1198,27 @@ function Bar:RenderFull(groups, steps, recording, unspent)
 		p.Hint:SetWidth(math.max(hintWidth, 1))
 		local hint = L.HINT_RECORDING
 		if cursor then hint = L.HINT_INSERT:format(ns.LevelForStep(cursor)) end
-		p.Hint:SetText(#steps == 0 and L.EMPTY_RECORDING or (hintWidth > 160 and hint or ""))
+		if hintWidth <= 160 then hint = hintWidth > 50 and L.HINT_RECORDING_SHORT or "" end
+		p.Hint:SetText(#steps == 0 and L.EMPTY_RECORDING or hint)
 		p:Show()
 		p.Anim:Play()
 	else
 		p.Anim:Stop()
 		p:Hide()
+	end
+
+	-- Vorschau: Hinweis hinter dem letzten Symbol
+	local mh = f.ModeHint
+	if ns.Recorder:IsPreviewing() then
+		local x = #groups * cell + 8
+		local width = trackWidth - x
+		mh:ClearAllPoints()
+		mh:SetPoint("LEFT", f.Track, "TOPLEFT", x, -icon / 2)
+		mh:SetWidth(math.max(width, 1))
+		mh:SetText(width > 200 and L.HINT_PREVIEW or (width > 50 and L.HINT_PREVIEW_SHORT or ""))
+		mh:Show()
+	else
+		mh:Hide()
 	end
 
 	-- Leerer Zustand

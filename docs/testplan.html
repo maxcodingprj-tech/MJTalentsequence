@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MJ Talent Sequence – Ingame-Testplan</title>
+<style>
+	:root {
+		--bg: #15110c; --panel: #211a12; --panel2: #2a2117; --border: #6b5233; --bronze: #d8b25f;
+		--text: #e9e0cf; --muted: #a8997f; --ok: #5fbf5f; --bad: #e0574f; --info: #6fa8e8;
+	}
+	* { box-sizing: border-box; }
+	body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+	header { position: sticky; top: 0; z-index: 5; background: linear-gradient(#2b2014, #1d160e); border-bottom: 2px solid var(--border);
+		padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+	header h1 { margin: 0; font-size: 20px; color: var(--bronze); font-weight: 600; }
+	.bar { flex: 1 1 220px; height: 12px; background: #0d0a07; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+	.bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #8a6a2c, var(--bronze)); transition: width .2s; }
+	.count { color: var(--muted); white-space: nowrap; }
+	button { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 5px 10px;
+		font: inherit; font-size: 13px; cursor: pointer; }
+	button:hover { border-color: var(--bronze); }
+	main { max-width: 980px; margin: 0 auto; padding: 20px; }
+	.intro { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; margin-bottom: 18px; }
+	.intro p { margin: 6px 0; }
+	section { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 16px; }
+	section > h2 { margin: 0; padding: 10px 16px; font-size: 16px; color: var(--bronze); border-bottom: 1px solid var(--border);
+		display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+	section > h2 .sc { color: var(--muted); font-size: 13px; font-weight: normal; }
+	section.done > h2 .sc { color: var(--ok); }
+	section.collapsed .body { display: none; }
+	.body { padding: 6px 16px 12px; }
+	.item { display: grid; grid-template-columns: 26px 1fr auto; gap: 4px 10px; padding: 8px 0; border-bottom: 1px dashed #3a2d1e; }
+	.item:last-of-type { border-bottom: 0; }
+	.item input[type=checkbox] { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--ok); cursor: pointer; }
+	.item .t { cursor: pointer; }
+	.item.checked .t { color: var(--muted); }
+	.item.checked .t b { color: var(--muted); }
+	.item.problem { background: rgba(224, 87, 79, .08); }
+	.item.problem .t::before { content: "Problem: "; color: var(--bad); font-weight: 600; }
+	.exp { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+	.exp::before { content: "Erwartet: "; color: #c9a86a; }
+	.pb { font-size: 12px; padding: 2px 8px; align-self: start; }
+	.item.problem .pb { border-color: var(--bad); color: var(--bad); }
+	.shot { border-left: 3px solid var(--info); padding-left: 8px; }
+	.tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 3px; margin-right: 6px; vertical-align: 1px; }
+	.tag.new { background: #3b5323; color: #cfe8b0; }
+	.tag.shot { background: #1f3a57; color: #b9d6f5; }
+	.tag.reg { background: #3a2d1e; color: #d9c49b; }
+	textarea { width: 100%; min-height: 54px; margin-top: 8px; background: #120e09; color: var(--text); border: 1px solid var(--border);
+		border-radius: 4px; padding: 6px 8px; font: inherit; font-size: 13px; resize: vertical; }
+	code, kbd { background: #120e09; border: 1px solid #3a2d1e; border-radius: 3px; padding: 0 4px; font-size: 13px; }
+	.ui { color: var(--bronze); }
+	#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--bronze);
+		padding: 8px 16px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+	#toast.show { opacity: 1; }
+	@media print { header { position: static; } section.collapsed .body { display: block; } button { display: none; } }
+</style>
+</head>
+<body>
+<header>
+	<h1>MJ Talent Sequence – Ingame-Testplan</h1>
+	<div class="bar"><div id="progress"></div></div>
+	<span class="count" id="count"></span>
+	<button id="export" title="Kopiert offene Punkte, Probleme und Notizen in die Zwischenablage – zum Einfügen im Chat">Ergebnis kopieren</button>
+	<button id="collapse" title="Erledigte Abschnitte ein-/ausklappen">Erledigte einklappen</button>
+	<button id="reset" title="Alle Haken, Probleme und Notizen dieser Version löschen">Zurücksetzen</button>
+</header>
+<main>
+	<div class="intro">
+		<p><b>Version 1.2.0</b> (Branch <code>claude/project-thread-idquul</code>). Haken und Notizen bleiben in diesem Browser gespeichert.
+			Bei einem Fehler: <b>Problem</b> anklicken und in die Notiz des Abschnitts schreiben, was passiert ist (BugSack-Text gern mit rein).
+			Am Ende <span class="ui">Ergebnis kopieren</span> und in den Chat einfügen.</p>
+		<p>Menünamen stehen auf Deutsch, das englische Original in Klammern. <span class="tag new">neu</span> = neu in 1.2.0,
+			<span class="tag reg">alt</span> = Gegenprobe, dass Bestehendes noch geht, <span class="tag shot">Screenshot</span> = Bild für die CurseForge-Seite.</p>
+		<p>Diese Datei ist unser fester Testplan: Bei jeder neuen Funktion kommen hier Punkte dazu.</p>
+	</div>
+	<div id="sections"></div>
+</main>
+<div id="toast"></div>
+<script>
+// Abschnitte und Punkte. id nie ändern (daran hängen die gespeicherten Haken); neue Punkte mit neuer id ergänzen.
+// [id, Typ (new|reg|shot), Text, Erwartet]
+const PLAN = [
+	{ id: "prep", title: "0 · Vorbereitung", items: [
+		["prep-pull", "reg", "Neuesten Stand geholt (<code>git pull</code> im Klon) – macht Claude, sonst selbst.", ""],
+		["prep-restart", "reg", "WoW <b>komplett neu starten</b> (neue Datei in der TOC: <code>Core/IcyVeinsData.lua</code>) – <code>/reload</code> reicht hier nicht.", ""],
+		["prep-bugsack", "reg", "BugSack/BugGrabber an (oder <code>/console scriptErrors 1</code>).", "Während des ganzen Tests keine Lua-Fehler."],
+	]},
+	{ id: "basics", title: "1 · Start und Aufnahme", items: [
+		["b-login", "reg", "Einloggen, Talentfenster öffnen (<kbd>N</kbd>).", "Leiste unter dem Fenster, Zahnrad-Balken über dem Aufnahme-Knopf, keine Fehler."],
+		["b-empty", "new", "Auf einer leeren Sequenz den Text in der Leiste lesen.", "Sagt klar, was zu tun ist: Aufnahme-Knopf links, oder Import über das Zahnrad."],
+		["b-rectip", "new", "Maus über den Aufnahme-Knopf in den Zuständen: leer / teilweise / vollständig / während der Aufnahme.", "Titel: „Sequenz aufnehmen“ / „Aufnahme fortsetzen (n/51)“ / „Sequenz bearbeiten oder neu aufnehmen“ / „Aufnahme beenden – wird automatisch gespeichert (Esc)“. Darunter der Name der Sequenz."],
+		["b-rec", "reg", "Aufnahme starten, ein paar Talente anklicken.", "Baum zeigt den geplanten Stand (grün wählbar, gold voll, Reihe gesperrt bis genug Punkte), Leiste rot getönt."],
+		["b-hint", "new", "Fenster schmal ziehen (oder kleine UI-Skalierung) während der Aufnahme.", "Rechts in der Leiste steht mindestens „Esc: fertig“."],
+		["b-undo", "reg", "Rechtsklick im Baum, dann <kbd>Esc</kbd>.", "Letzter Punkt zurück; Esc beendet; Chat: „Sequenz „…“ gespeichert: n/51 Punkte.“ Echte Rangzahlen wieder sichtbar."],
+		["b-combat", "new", "Während der Aufnahme in einen Kampf gehen (Trainingspuppe).", "Aufnahme endet, Chat: „Aufnahme beendet (Kampf). Deine Punkte sind gespeichert.“"],
+		["b-full", "reg", "Vollständige Sequenz (51) und Aufnahme-Knopf klicken.", "Rückfrage mit „Bearbeiten“ / „Löschen und neu aufnehmen“ / Abbrechen."],
+		["b-edit", "reg", "In der Aufnahme auf ein Symbol der Leiste klicken (Einfügemarke), Talent einfügen; Rechtsklick auf ein Symbol.", "Einfügen an der Marke; Rechtsklick entfernt den Punkt oder lehnt mit Grund ab."],
+		["b-rclick", "new", "Rechtsklick auf den Aufnahme-Knopf.", "Passiert nichts (kein Menü, keine Rückfrage)."],
+	]},
+	{ id: "menu", title: "2 · Zahnrad-Menü", items: [
+		["m-open", "new", "Zahnrad klicken, nochmal klicken.", "Öffnet / schließt das Menü. Tooltip am Zahnrad: „Menü und Einstellungen“ + aktuelle Sequenz."],
+		["m-layout", "new", "Aufbau des Menüs ansehen.", "Titel · „Aktive Sequenz – Primär-Spezialisierung“ mit Auswahl · „Sequenzen verwalten ▸“ · Vorschau · Importieren · „Anzeige“ mit 3 Haken · Diagnose. Nichts, wo man raten muss."],
+		["m-disabled", "new", "Auf einer leeren Sequenz: „Sequenzen verwalten“ öffnen, Maus über ausgegraute Einträge.", "„… kopieren“ / „… leeren …“ grau mit Tooltip „Die Sequenz ist leer.“; bei nur einer Sequenz „… löschen …“ grau mit Grund."],
+		["m-stay", "new", "Im Menü den Haken „Kompakte Seitenleiste“ umschalten.", "Leiste wechselt, Menü bleibt offen bzw. schließt sauber – keine Fehler."],
+		["m-side", "new", "Kompakt-Modus an, Zahnrad in der Seitenleiste klicken.", "Menü öffnet sich auch dort."],
+		["m-check", "reg", "„Addon-Regeln mit dem Spiel prüfen (Diagnose)“ – auf 2–3 Klassen.", "Chat: „Regeln stimmen …“ (oder „Noch nichts zu vergleichen“ ohne Punkte)."],
+		["m-tooltips", "reg", "Haken „Tooltips anzeigen“ aus und wieder an; Shift-Klick aufs Zahnrad.", "Tooltips an der Leiste verschwinden/kommen wieder; Warn-/Info-Symbol und Leer-Hinweis bleiben immer erklärt."],
+	]},
+	{ id: "seq", title: "3 · Mehrere Sequenzen", items: [
+		["s-migr", "new", "Falls der Charakter noch Daten aus 1.1 hatte: Name der alten Sequenz.", "Heißt „Primär“ (Sekundär-Spec: „Sekundär“)."],
+		["s-new", "new", "„Sequenzen verwalten ▸ Neue leere Sequenz“, ein paar Punkte aufnehmen, im Menü zur alten zurück.", "Neue heißt „Sequenz n“; Wechsel zeigt sofort die andere; Chat nennt die Sequenz."],
+		["s-copy", "new", "„„Name“ kopieren“.", "Kopie „Name (Kopie)“ wird aktiv, Original unverändert."],
+		["s-rename", "new", "„„Name“ umbenennen …“: Umlaute tippen, mit <kbd>Enter</kbd> bestätigen; nochmal mit leerem Namen.", "Name übernommen (Umlaute ok); leerer Name ändert nichts; Knopf heißt „Umbenennen“."],
+		["s-clear", "new", "„„Name“ leeren …“ – Abbrechen, dann bestätigen.", "Rückfrage nennt die Sequenz; Knopf „Leeren“; Abbrechen ändert nichts."],
+		["s-delete", "new", "„„Name“ löschen …“ bestätigen.", "Weg; Spec(s), die sie nutzten, zeigen eine andere Sequenz."],
+		["s-shared", "new", "Sekundär-Tab: im Menü dieselbe Sequenz wie Primär wählen.", "Eintrag zeigt „(auch Primär)“; beide Tabs zeigen dieselbe Sequenz."],
+		["s-stale", "new", "Leeren-Rückfrage öffnen, <i>ohne zu bestätigen</i> per Menü eine andere Sequenz wählen, dann bestätigen.", "Geleert wird die Sequenz, deren Name in der Rückfrage steht – nicht die jetzt aktive."],
+	]},
+	{ id: "preview", title: "4 · Vorschau im Baum", items: [
+		["p-on", "new", "Menü ▸ „Sequenz im Baum anzeigen (Vorschau)“.", "Chat: „Vorschau an – Esc beendet sie.“ Leiste blau getönt, rechts „Esc: Vorschau beenden“."],
+		["p-tree", "new", "Baum ansehen, Maus über Talente.", "Geplante Talente mit Zielrang und Stufen (z. B. „10-14“), Rest ausgegraut. Tooltip: „In der Sequenz: … (Rang x/y)“ bzw. „Nicht in der Sequenz“."],
+		["p-click", "new", "Talente im Baum links/rechts anklicken.", "Nichts ändert sich."],
+		["p-upto", "new", "Auf ein Symbol in der Leiste klicken, dann nochmal.", "Baum zeigt den Stand bis zu dieser Stufe, spätere Symbole blasser; nochmal = ganze Sequenz."],
+		["p-end", "new", "Beenden mit: <kbd>Esc</kbd> / Tab-Wechsel / Fenster schließen / Aufnahme starten / Kampf.", "Jedes Mal sauber beendet, Blizzard-Rangzahlen und Schwellen-Kästchen wieder da."],
+		["p-compact", "new", "Vorschau im Kompakt-Modus starten.", "Volle Leiste während der Vorschau, danach wieder Seitenleiste."],
+		["p-empty", "new", "Auf einer leeren Sequenz das Menü öffnen.", "Vorschau ausgegraut, Tooltip „Die Sequenz ist leer.“"],
+	]},
+	{ id: "import", title: "5 · Import", items: [
+		["i-wh", "reg", "Wowhead-Link <i>mit</i> „Talent Order“ importieren (Menü ▸ „Importieren (Wowhead / Icy Veins) …“ oder <code>/mjts import</code>).", "Reihenfolge genau übernommen."],
+		["i-name", "new", "Import in eine leere oder neue Sequenz.", "Rückfrage „Name für die importierte Sequenz (Vorschlag: „WH-…“)“, Knopf „Name speichern“; Abbrechen behält den Vorschlag."],
+		["i-replace", "new", "Import in eine Sequenz mit Talenten.", "Rückfrage nennt die Sequenz, Knöpfe „Ersetzen“ / Abbrechen / „Als neue importieren“."],
+		["i-noorder1", "new", "Wowhead-Link <i>ohne</i> Reihenfolge, Punkte in nur einem Baum.", "Import ohne Nachfrage nach dem Baum; Chat-Hinweis „… Vorschlags-Reihenfolge …“. Reihenfolge plausibel (Ein-Punkt-Talente früh)."],
+		["i-noorder2", "new", "Wowhead-Link ohne Reihenfolge, Punkte in mehreren Bäumen.", "Kleines Menü „Mit welchem Baum beginnen?“ mit Punktzahlen; gewählter Baum zuerst."],
+		["i-icy", "new", "Icy-Veins-Link (z. B. der Schurken-Link vom 08.12.) importieren.", "Reihenfolge genau übernommen, Name „ICV-<Baum>“ vorgeschlagen."],
+		["i-wrong", "reg", "Link einer anderen Klasse / kaputter Text.", "Klare Ablehnung, nichts geändert."],
+		["i-rec", "new", "Während einer laufenden Aufnahme importieren.", "Aufnahme endet zuerst (gespeichert), dann die Import-Rückfrage."],
+	]},
+	{ id: "adjust", title: "6 · Abgleich mit gelernten Talenten", items: [
+		["a-warn", "new", "Charakter mit vergebenen Punkten: Sequenz kopieren und darin einen gelernten Punkt nach hinten verschieben.", "Gelbes Warnsymbol rechts in der Leiste; Tooltip erklärt die Abweichung („n Punkte hast du früher gelernt, als die Sequenz vorsieht.“)."],
+		["a-adjust", "new", "Warnsymbol klicken ▸ „Diese anpassen“.", "Gelernte Punkte rücken nach vorne, Rest bleibt in Reihenfolge; Warnung weg; Chat nennt die Sequenz."],
+		["a-copy", "new", "Sequenz, in der ein gelerntes Talent fehlt ▸ Warnsymbol ▸ „Kopie anpassen“.", "Hinweis „… nicht in der Sequenz …“; neue Sequenz „Name (angepasst)“, Original unverändert."],
+		["a-switch", "new", "Auf eine abweichende Sequenz wechseln / eine importieren.", "Anpassen-Frage kommt sofort (nach der Namensfrage)."],
+		["a-view", "new", "Menü ▸ Anzeige ▸ „An gelernte Talente angepasst anzeigen“ an.", "Statt Warnung blaues Info-Symbol; Leiste zeigt die angepasste Fassung; gespeicherte Sequenz unverändert (Aufnahme zeigt das Original). Klick aufs Info-Symbol öffnet das Menü."],
+		["a-rec", "new", "Mit Abweichung eine Aufnahme starten.", "Während der Aufnahme kein Warn-/Info-Symbol."],
+	]},
+	{ id: "level", title: "7 · Leveln, Kompakt, Rest", items: [
+		["l-glow", "reg", "Mit freiem Talentpunkt: nächstes Talent leuchtet in Leiste und Baum; Punkt verteilen.", "Haken auf dem gelernten Punkt, nächstes Talent rückt nach."],
+		["l-compact", "reg", "Kompakt-Modus (Seitenleiste) mit und ohne Sequenz.", "Nächste zwei Talente bzw. Leer-Hinweis; Rahmen sauber."],
+		["l-dual", "reg", "Sekundär-Tab und Spec-Wechsel.", "Jede Spec zeigt ihre Sequenz, Leuchten folgt der aktiven Spec."],
+		["l-inspect", "new", "Bei laufender Vorschau einen anderen Spieler betrachten (Talente ansehen).", "Leiste verschwindet beim Betrachten, Vorschau beendet, keine Fehler."],
+		["l-slash", "reg", "<code>/mjts</code>, <code>/mjts check</code>, AddOn-Menü an der Minimap.", "Einstellungsseite mit 3 Optionen, synchron zum Zahnrad-Menü."],
+		["l-de-en", "reg", "Texte grob gegenlesen (Deutsch; wer kann, kurz auf Englisch).", "Keine abgeschnittenen Texte, keine Platzhalter wie %s."],
+	]},
+	{ id: "shots", title: "8 · Screenshots für CurseForge", items: [
+		["sh-setup", "shot", "Vorbereitung: Charakter mit hübschem Hintergrund, Chat klein, <code>/console screenshotQuality 10</code>. Screenshot mit <kbd>Druck</kbd> (landet in <code>_forever_\\Screenshots</code>).", ""],
+		["sh-rec", "shot", "<b>Aufnahme</b>: Mitte der Aufnahme, Baum zeigt grüne, goldene und gesperrte Talente, Leiste rot getönt mit Stufen.", "Hauptbild der Seite."],
+		["sh-preview", "shot", "<b>Vorschau</b>: ganze Sequenz im Baum mit Stufen-Angaben, Maus über einem geplanten Talent (Tooltip).", ""],
+		["sh-level", "shot", "<b>Beim Leveln</b>: Leiste mit Haken für gelernte Punkte, nächstes Talent leuchtet im Baum.", ""],
+		["sh-menu", "shot", "<b>Zahnrad-Menü</b> offen mit mehreren Sequenzen und aufgeklapptem „Sequenzen verwalten“.", ""],
+		["sh-import", "shot", "<b>Import</b>: Import-Dialog mit eingefügtem Link, daneben/danach die importierte Sequenz in der Leiste.", ""],
+		["sh-adjust", "shot", "<b>Abgleich</b>: Warnsymbol mit Tooltip (oder die Anpassen-Rückfrage).", ""],
+		["sh-compact", "shot", "<b>Minimal Footprint</b>: Seitenleiste mit den nächsten zwei Talenten.", ""],
+		["sh-en", "shot", "Wenn möglich je ein Bild mit englischem Client (CurseForge ist englisch) – sonst sind deutsche Bilder auch ok.", ""],
+	]},
+];
+
+const KEY = "mjts-testplan-1.2.0";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { state = {}; }
+state.items = state.items || {}; state.notes = state.notes || {}; state.collapsed = state.collapsed || {};
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const TAGS = { new: "neu", reg: "alt", shot: "Screenshot" };
+const strip = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d.textContent; };
+
+function render() {
+	const root = document.getElementById("sections");
+	root.innerHTML = "";
+	for (const sec of PLAN) {
+		const el = document.createElement("section");
+		el.dataset.id = sec.id;
+		const h = document.createElement("h2");
+		h.innerHTML = `<span>${sec.title}</span><span class="sc"></span>`;
+		h.onclick = () => { state.collapsed[sec.id] = !el.classList.toggle("collapsed") ? false : true; save(); };
+		el.appendChild(h);
+		const body = document.createElement("div");
+		body.className = "body";
+		for (const [id, type, text, exp] of sec.items) {
+			const s = state.items[id] || {};
+			const row = document.createElement("div");
+			row.className = "item" + (s.ok ? " checked" : "") + (s.problem ? " problem" : "") + (type === "shot" ? " shot" : "");
+			const cb = document.createElement("input");
+			cb.type = "checkbox"; cb.checked = !!s.ok; cb.id = "cb-" + id;
+			cb.onchange = () => { (state.items[id] = state.items[id] || {}).ok = cb.checked; if (cb.checked) state.items[id].problem = false; save(); render(); };
+			const t = document.createElement("label");
+			t.className = "t"; t.htmlFor = cb.id;
+			t.innerHTML = `<span class="tag ${type}">${TAGS[type]}</span>${text}` + (exp ? `<span class="exp">${exp}</span>` : "");
+			const pb = document.createElement("button");
+			pb.className = "pb"; pb.textContent = "Problem";
+			pb.title = "Als fehlerhaft markieren (Details in die Notiz des Abschnitts)";
+			pb.onclick = () => { const it = (state.items[id] = state.items[id] || {}); it.problem = !it.problem; if (it.problem) it.ok = false; save(); render(); };
+			row.append(cb, t, pb);
+			body.appendChild(row);
+		}
+		const ta = document.createElement("textarea");
+		ta.placeholder = "Notizen zu diesem Abschnitt (was ist passiert, BugSack-Text …)";
+		ta.value = state.notes[sec.id] || "";
+		ta.oninput = () => { state.notes[sec.id] = ta.value; save(); };
+		body.appendChild(ta);
+		el.appendChild(body);
+		const done = sec.items.filter(([id]) => (state.items[id] || {}).ok).length;
+		el.querySelector(".sc").textContent = `${done}/${sec.items.length}`;
+		if (done === sec.items.length) el.classList.add("done");
+		if (state.collapsed[sec.id]) el.classList.add("collapsed");
+		root.appendChild(el);
+	}
+	const all = PLAN.flatMap((s) => s.items);
+	const ok = all.filter(([id]) => (state.items[id] || {}).ok).length;
+	const bad = all.filter(([id]) => (state.items[id] || {}).problem).length;
+	document.getElementById("progress").style.width = (100 * ok / all.length) + "%";
+	document.getElementById("count").textContent = `${ok}/${all.length} erledigt` + (bad ? ` · ${bad} Problem${bad > 1 ? "e" : ""}` : "");
+}
+
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); }
+
+document.getElementById("export").onclick = async () => {
+	const lines = ["MJ Talent Sequence 1.2.0 – Ingame-Test", ""];
+	for (const sec of PLAN) {
+		const open = [], bad = [];
+		for (const [id, , text] of sec.items) {
+			const s = state.items[id] || {};
+			if (s.problem) bad.push("  PROBLEM: " + strip(text));
+			else if (!s.ok) open.push("  offen: " + strip(text));
+		}
+		const note = (state.notes[sec.id] || "").trim();
+		const done = sec.items.length - open.length - bad.length;
+		lines.push(`${sec.title}: ${done}/${sec.items.length} ok`);
+		lines.push(...bad, ...open);
+		if (note) lines.push("  Notiz: " + note.replace(/\n/g, "\n         "));
+	}
+	const text = lines.join("\n");
+	try { await navigator.clipboard.writeText(text); toast("Ergebnis kopiert – im Chat einfügen"); }
+	catch (e) { const w = window.open("", "_blank"); w.document.write("<pre>" + text.replace(/</g, "&lt;") + "</pre>"); }
+};
+document.getElementById("collapse").onclick = () => {
+	for (const sec of PLAN) {
+		const done = sec.items.every(([id]) => (state.items[id] || {}).ok);
+		if (done) state.collapsed[sec.id] = !state.collapsed[sec.id];
+	}
+	save(); render();
+};
+document.getElementById("reset").onclick = () => {
+	if (confirm("Alle Haken, Probleme und Notizen für 1.2.0 löschen?")) { state = { items: {}, notes: {}, collapsed: {} }; save(); render(); }
+};
+render();
+</script>
+</body>
+</html>

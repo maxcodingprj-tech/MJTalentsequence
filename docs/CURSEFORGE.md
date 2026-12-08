@@ -25,3 +25,17 @@
 Ähnliche Projekte auf CurseForge (zur Abgrenzung, Stand 06.12.2026): „Talent Sequence“ (Classic, Import aus Wowhead),
 „TalentPath Forever“, „Forever Talents“, „Talent Guide“. Unterschied: MJ Talent Sequence nimmt die Reihenfolge
 direkt im Talentfenster auf und prüft jeden Klick gegen die Regeln des Baums.
+
+## Release 1.2.0 – Ablauf
+1. Max macht den Ingame-Test mit `docs/testplan.html` (alle Haken, BugSack ohne Fehler).
+2. In `CHANGELOG.md` „1.2.0 (unreleased)“ durch das Datum ersetzen (Format wie oben: `## 1.2.0 (TT.MM.JJJJ)`).
+3. Branch `claude/project-thread-idquul` nach `main` mergen (1.1.0 wurde nie getaggt, sein Inhalt geht mit 1.2.0 raus).
+4. Auf Max' Wort: `git tag v1.2.0 && git push origin v1.2.0` → Action testet, baut, lädt hoch.
+5. Auf CurseForge prüfen: Datei „Release“, richtige Game Version, Changelog sichtbar.
+6. **Beschreibung** auf CurseForge aus `README.md` aktualisieren (neu: Vorschau, mehrere Sequenzen, Icy Veins,
+   Anpassen an gelernte Talente).
+7. **Screenshots** aus dem Testplan (Abschnitt „Screenshots für CurseForge“) unter *Images* hochladen, jeweils mit
+   kurzem englischem Titel; das stärkste Bild (Aufnahme mit grünem/gesperrtem Baum oder Vorschau) als erstes.
+
+## Vorschlag Summary ab 1.2.0 (max. ~120 Zeichen)
+Record, preview and follow your talent order right in the WoW Forever talent window – import from Wowhead or Icy Veins.
