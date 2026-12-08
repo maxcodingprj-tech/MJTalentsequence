@@ -109,6 +109,15 @@ allein ist auf CurseForge schon ein Classic-Addon).
   unten in der Seitenleiste, nie während der Aufnahme, nicht bei leerer Sequenz. Klick → Rückfrage *Anpassen* /
   *Neue Sequenz* („… (angepasst)“) / *Abbrechen*. Nach Wechsel, Kopie und Import wird bei Abweichung sofort gefragt.
   Unbekannte Talente in der Sequenz → kein Anpassen (rot markiert wie bisher).
+- **Option „Automatisch an meine Skillung anpassen“** (`autoAdjust`, Standard aus; Menü + Einstellungsseite): Die Leiste
+  zeigt das Ergebnis von `Model.Adjust`, die gespeicherte Sequenz bleibt unverändert (Max: „abweichen, aber die
+  Sequenz behalten“). Keine Warnung, keine Rückfrage; Aufnahme zeigt immer die gespeicherte Sequenz.
+  Record-Tooltip nennt die angepasste Anzeige.
+- **Wowhead-Link ohne Reihenfolge** (`Model.WowheadRanks` + `Model.GenerateOrder`): Mehrere Bäume mit Punkten →
+  kleines Menü „Mit welchem Baum beginnen?“ (mit Punktzahl). Bäume nacheinander (gewählter, dann nach Punkten). Im Baum
+  je Punkt das erste Erlaubte nach Rangfolge: 1. Endrang 1 (Fähigkeiten/Capstones), 2. Talente mit Voraussetzung,
+  3. Voraussetzungen offener Talente, 4. angefangene fertig machen, 5. Reihe, dann Spalte. Faustregel nach Max'
+  Wunsch; kein Abbild eines Guides. Bleibt ein Endrang unerreichbar → Abbruch; Ergebnis wird zusätzlich validiert.
 
 ## SavedVariables
 - `MJTalentSequenceDB` (Account): `tooltips`, `minimal`, `version`, `legacyImported`.
@@ -120,7 +129,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (210 Prüfungen, inkl. Locales-Vollständigkeit).
+  (227 Prüfungen, inkl. Locales-Vollständigkeit).
 - Ingame (BugSack offen):
   1. Login mit Stub → Chat-Hinweis „übernommen“, Leiste zeigt alte Reihenfolge.
   2. Neue Aufnahme auf einem Charakter mit schon vergebenen Punkten (Schwellen dürfen erst mit aufgenommenen Punkten
@@ -134,6 +143,8 @@ allein ist auf CurseForge schon ein Classic-Addon).
      dieselbe Sequenz stellen; Rechtsklick auf den Aufnahme-Knopf tut nichts; Optik des Zahnrad-Balkens.
      Abgleich: Charakter mit Punkten, Sequenz kopieren und darin einen gelernten Punkt nach hinten verschieben →
      Warnsymbol, Anpassen; Sequenz mit fehlendem gelernten Talent → „nicht in der Sequenz“, Neue Sequenz.
+     Option „Automatisch anpassen“ an/aus. Wowhead-Link ohne Reihenfolge (ein Baum / mehrere Bäume mit Auswahl),
+     erzeugte Reihenfolge im Spiel auf Plausibilität prüfen.
 
 ## Stand
 - 1.0.0 (06.12.2026): Review + Umbenennung, Ingame getestet (Schwellen, Kompakt-Modus), Smoke-Test grün.
@@ -144,7 +155,8 @@ allein ist auf CurseForge schon ein Classic-Addon).
   bei Max eingespielt, **Ingame-Test und Tag `v1.1.0` stehen aus**.
 - Ab 08.12.2026 Weiterentwicklung in Claude-Code-Sessions direkt in diesem Repo (Regeln: `CLAUDE.md`).
 - 1.2.0 (08.12.2026, Branch `claude/project-thread-idquul`): mehrere Sequenzen, Zahnrad-Menü, Rechtsklick-Fehler.
-  Abgleich mit der Skillung (Anpassen). Smoke-Test grün (210 Prüfungen), **Ingame-Test steht aus**.
+  Abgleich mit der Skillung (Anpassen + Option), Wowhead ohne Reihenfolge. Smoke-Test grün (227 Prüfungen),
+  **Ingame-Test steht aus**.
 
 ## Offen
 1. Ingame-Test 1.1.0 (Import mit echtem Link, Einfügemarke, Abzeichen), danach Tag `v1.1.0`.

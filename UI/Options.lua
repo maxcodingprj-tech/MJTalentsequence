@@ -31,6 +31,7 @@ function ns.RegisterSettings()
 	end
 	Add("minimal", L.SETTING_MINIMAL, L.SETTING_MINIMAL_TIP)
 	Add("tooltips", L.MENU_TOOLTIPS, L.SETTING_TOOLTIPS_TIP)
+	Add("autoAdjust", L.SETTING_AUTO_ADJUST, L.SETTING_AUTO_ADJUST_TIP)
 	Settings.RegisterAddOnCategory(category)
 	ns.settingsCategory = category
 end
@@ -83,39 +84,66 @@ local function ApplyImport(steps, spec, asNew)
 	if ns.bar then ns.bar:OfferAdjust() end
 end
 
-function ns.DoImport(text)
+local function Fail(err)
+	ns.Error(err)
+	ns.Print(err)
+end
+
+-- firstTree: bei Links ohne Reihenfolge der Baum (Index wie im Link), mit dem begonnen wird
+function ns.DoImport(text, firstTree)
 	local bar = ns.bar
 	if not bar or not bar.tf:IsShown() then
 		ns.Error(L.ERR_NOT_OPEN)
 		return
 	end
 	local parsed, err = ns.Model.ParseWowhead(text)
-	if not parsed then
-		ns.Error(err)
-		ns.Print(err)
-		return
-	end
+	if not parsed then return Fail(err) end
 	local _, classToken = UnitClass("player")
-	if classToken and parsed.class ~= classToken:lower() then
-		ns.Error(L.IMPORT_WRONG_CLASS)
-		ns.Print(L.IMPORT_WRONG_CLASS)
-		return
-	end
+	if classToken and parsed.class ~= classToken:lower() then return Fail(L.IMPORT_WRONG_CLASS) end
 	ns.Recorder:Stop()
+	local m = ns.Model.Build(bar.tf)
+
+	-- Ohne Reihenfolge und mehrere Bäume geskillt: kurz fragen, wo es losgeht
+	if not parsed.order and not firstTree then
+		local final, points = ns.Model.WowheadRanks(m, parsed)
+		if not final then return Fail(points) end
+		local trees = {}
+		for t = 1, 3 do
+			if (points[t] or 0) > 0 then trees[#trees + 1] = t end
+		end
+		if #trees > 1 then
+			ns.AskStartTree(m, trees, points, text)
+			return
+		end
+		firstTree = trees[1]
+	end
+
 	local spec = bar:CurrentSpec()
 	local steps
-	steps, err = ns.Model.ImportWowhead(ns.Model.Build(bar.tf), parsed)
-	if not steps then
-		ns.Error(err)
-		ns.Print(err)
-		return
-	end
+	steps, err = ns.Model.ImportWowhead(m, parsed, firstTree)
+	if not steps then return Fail(err) end
+	if not parsed.order then ns.Print(L.IMPORT_GENERATED) end
 	if #ns:GetSteps(spec) > 0 then
 		pendingImport = { steps = steps, spec = spec }
 		StaticPopup_Show("MJTALENTSEQUENCE_IMPORT_REPLACE", ns:GetSequence(spec).name)
 	else
 		ApplyImport(steps, spec)
 	end
+end
+
+-- Auswahl des Start-Baums als kleines Menü (Namen und Punkte kommen erst aus dem Link)
+function ns.AskStartTree(m, trees, points, text)
+	local names = {}
+	for k, g in ipairs(m.groupOrder) do names[k] = m.groupNames[g] end
+	local owner = ns.bar.frame:IsShown() and ns.bar.frame or ns.bar.side
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle(L.IMPORT_START_TREE)
+		for _, t in ipairs(trees) do
+			root:CreateButton(L.IMPORT_TREE_ENTRY:format(names[t] or ("#" .. t), points[t]), function()
+				ns.DoImport(text, t)
+			end)
+		end
+	end)
 end
 
 function ns.ShowImport()

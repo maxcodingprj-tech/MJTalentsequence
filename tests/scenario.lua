@@ -422,7 +422,9 @@ Rec:Stop()
 local p = ns.Model.ParseWowhead("https://www.wowhead.com/forever/talent-calc/druid/vgakgd050022-50230302123110124011-055_t0/0BEF1AC2BC1DFHjKnprSMttttwz")
 check(p and p.class == "druid" and p.ranks[1] == "050022" and p.ranks[2] == "50230302123110124011" and p.ranks[3] == "055"
 	and p.order == "0BEF1AC2BC1DFHjKnprSMttttwz", "Echter Forever-Link (Druide) wird gelesen")
-check(select(2, ns.Model.ParseWowhead("https://www.wowhead.com/forever/talent-calc/druid/050022-5023")):match("no talent order"), "Link ohne Reihenfolge: Hinweis")
+local p2 = ns.Model.ParseWowhead("https://www.wowhead.com/forever/talent-calc/druid/050022-5023")
+check(p2 and p2.order == nil and p2.ranks[1] == "050022" and p2.ranks[2] == "5023", "Link ohne Reihenfolge wird gelesen (Reihenfolge wird erzeugt)")
+check(not ns.Model.ParseWowhead("https://www.wowhead.com/forever/talent-calc/druid/000-000"), "Link ohne Punkte: abgelehnt")
 check(not ns.Model.ParseWowhead("hallo"), "Kein Link: abgelehnt")
 
 tf:SetTab(1); tf:Show(); Flush()
@@ -672,5 +674,56 @@ entry(other).set()
 check(POPUP == "MJTALENTSEQUENCE_ADJUST", "Wechsel auf abweichende Sequenz fragt nach")
 CancelPopup()
 check(nodes(ns:GetSteps(1)) == "101,101,101,101,101,102,102,102,102,102,201", "Abbrechen ändert nichts")
+PURCHASED = {}
+ns.bar:Refresh()
+
+---------------------------------------------------------------- 1.2.0: Wowhead-Link ohne Reihenfolge
+tf:SetTab(1); tf:Show(); Flush()
+setSteps({})
+-- Zwei Bäume geskillt: Auswahl des Start-Baums
+local NOORDER = "https://www.wowhead.com/forever/talent-calc/rogue/500051-5"
+MENU = nil
+ns.DoImport(NOORDER)
+check(MENU and MENU["Assassination  (11 points)"] and MENU["Combat  (5 points)"] and MENU_ORDER[1] == "#Start with which tree?", "Mehrere Bäume: fragt nach dem Start-Baum")
+check(#ns:GetSteps(1) == 0, "Vor der Auswahl wird nichts importiert")
+MENU["Combat  (5 points)"].fn()
+check(nodes(ns:GetSteps(1)) == "201,201,201,201,201,101,101,101,101,101,104,103,103,103,103,103" and lastChat():match("imported: 16/51"),
+	"Start mit Combat, dann Assassination; Ein-Punkt-Talent sobald frei (" .. nodes(ns:GetSteps(1)) .. ")")
+local hinted = false
+for i = #LOG, math.max(1, #LOG - 5), -1 do if LOG[i]:match("had no talent order") then hinted = true end end
+check(hinted, "Hinweis im Chat: Reihenfolge wurde erzeugt")
+setSteps({})
+ns.DoImport(NOORDER, 1)
+check(nodes(ns:GetSteps(1)) == "101,101,101,101,101,104,103,103,103,103,103,201,201,201,201,201", "Start mit Assassination")
+-- Voraussetzung zuerst, damit das Ziel früher frei wird; Ziel sofort, sobald frei
+setSteps({})
+ns.DoImport("https://www.wowhead.com/forever/talent-calc/rogue/5020001")
+check(nodes(ns:GetSteps(1)) == "113,113,101,101,101,114,101,101", "Voraussetzung vor anderen, Ziel sobald frei (" .. nodes(ns:GetSteps(1)) .. ")")
+check(next(ns.Model.Validate(ns.Model.Build(tf), ns:GetSteps(1))) == nil, "Erzeugte Reihenfolge ist regelgerecht")
+-- Unstimmige Ränge ohne Reihenfolge: abgelehnt
+ns.DoImport("https://www.wowhead.com/forever/talent-calc/rogue/9")
+check(lastErr():match("match your talent tree"), "Rang über Maximum: abgelehnt")
+ns.DoImport("https://www.wowhead.com/forever/talent-calc/rogue/000000000001")
+check(lastErr():match("match your talent tree") and #ns:GetSteps(1) == 8, "Nur ein Talent der letzten Reihe (Schwelle unerreichbar): abgelehnt, nichts geändert")
+
+---------------------------------------------------------------- 1.2.0: Automatisch an die Skillung anpassen (nur Anzeige)
+PURCHASED = { [101] = 5, [201] = 1 }
+setSteps(S({ 101, 5 }, { 102, 5 }, { 201, 1 }))
+check(bar.Warn:IsShown(), "Ohne Option: Warnung")
+ns.bar:OpenMenu(bar.SettingsButton)
+MENU["Adjust to my talents automatically"].set()
+Flush()
+check(MJTalentSequenceDB.autoAdjust and SETTINGS_REG.autoAdjust:GetValue(), "Option im Menü, Einstellungsseite synchron")
+check(not bar.Warn:IsShown() and ns.bar.slots[2].group.node == 201 and ns.bar.slots[3].group.isNext and ns.bar.slots[3].group.node == 102 and ns.bar.adjustedView,
+	"Mit Option: Leiste zeigt angepasste Fassung, keine Warnung")
+check(nodes(ns:GetSteps(1)) == "101,101,101,101,101,102,102,102,102,102,201", "Gespeicherte Sequenz bleibt unverändert")
+POPUP = nil
+ns.bar:OfferAdjust()
+check(POPUP == nil, "Mit Option keine Rückfrage")
+Rec:Start()
+check(ns.bar.slots[2].group.node == 102 and not ns.bar.adjustedView, "Aufnahme zeigt die gespeicherte Sequenz")
+Rec:Stop()
+SetSetting("autoAdjust", false); Flush()
+check(bar.Warn:IsShown() and not ns.bar.adjustedView, "Option aus: wieder Warnung")
 PURCHASED = {}
 ns.bar:Refresh()

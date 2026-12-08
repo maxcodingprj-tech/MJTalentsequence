@@ -202,6 +202,7 @@ function Bar:CreateRecordButton(parent, anchor)
 		GameTooltip:SetOwner(btn, anchor or "ANCHOR_LEFT")
 		GameTooltip:SetText(ns.Recorder:IsRecording() and L.TOOLTIP_STOP or L.TOOLTIP_RECORD)
 		GameTooltip:AddLine(L.SEQ_CURRENT:format(ns:GetSequence(Bar:ShownSpec()).name), 1, 0.82, 0)
+		if Bar.adjustedView and not ns.Recorder:IsRecording() then GameTooltip:AddLine(L.ADJUSTED_VIEW, 0.45, 0.75, 1, true) end
 		GameTooltip:AddLine(L.TOOLTIP_RECORD_HINT, 0.5, 0.5, 0.5)
 		GameTooltip:Show()
 	end)
@@ -754,6 +755,9 @@ function Bar:OpenMenu(owner)
 		root:CreateCheckbox(L.MENU_TOOLTIPS,
 			function() return ns.db.tooltips end,
 			function() ns.SetOption("tooltips", not ns.db.tooltips) end)
+		root:CreateCheckbox(L.SETTING_AUTO_ADJUST,
+			function() return ns.db.autoAdjust end,
+			function() ns.SetOption("autoAdjust", not ns.db.autoAdjust) end)
 	end)
 end
 
@@ -814,6 +818,7 @@ end
 -- Nach Wechsel, Kopie oder Import: bei Abweichung gleich nachfragen
 function Bar:OfferAdjust()
 	self:Refresh()
+	if ns.db.autoAdjust then return end
 	if self.deviation then self:ShowAdjust() end
 end
 
@@ -981,7 +986,24 @@ function Bar:RefreshInternal()
 	local m = ns.Model.Build(tf)
 	ns.model = m
 	local recording = ns.Recorder:IsRecording()
-	local steps = ns:GetSteps(recording and ns.Recorder.spec or self:CurrentSpec())
+	local stored = ns:GetSteps(recording and ns.Recorder.spec or self:CurrentSpec())
+	local steps = stored
+
+	-- Abgleich mit der echten Skillung (beim Aufnehmen zählt nur die Aufnahme). Mit „Automatisch anpassen“ wird
+	-- die angepasste Fassung nur angezeigt, die gespeicherte Sequenz bleibt unverändert.
+	local dev
+	if not recording and #steps > 0 then
+		local adjusted, info = ns.Model.Adjust(m, steps)
+		if info and info.changed then
+			if ns.db.autoAdjust then
+				steps = adjusted
+			else
+				dev = info
+			end
+		end
+	end
+	self.deviation = dev
+	self.adjustedView = steps ~= stored
 
 	local done, nextIndex
 	if recording then
@@ -992,13 +1014,6 @@ function Bar:RefreshInternal()
 	local unspent = ns.Model.UnspentPoints(m)
 	local groups = BuildGroups(m, steps, done, nextIndex, ns.Model.Validate(m, steps), unspent)
 
-	-- Abgleich mit der echten Skillung (beim Aufnehmen zählt nur die Aufnahme)
-	local dev
-	if not recording and #steps > 0 then
-		local _, info = ns.Model.Adjust(m, steps)
-		if info and info.changed then dev = info end
-	end
-	self.deviation = dev
 	f.Warn:SetShown(dev ~= nil)
 	f.Track:SetPoint("BOTTOMRIGHT", dev and -40 or -16, 6)
 

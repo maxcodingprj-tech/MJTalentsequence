@@ -543,13 +543,14 @@ function Model.ParseWowhead(text)
 	if not class then return nil, L.IMPORT_INVALID end
 	local build, order = rest:match("^([^/]+)/([^/]*)")
 	build = build or rest
-	if not order or order == "" then return nil, L.IMPORT_NO_ORDER end
+	if order == "" then order = nil end   -- ohne Reihenfolge: wird beim Import erzeugt (Model.GenerateOrder)
 	build = build:gsub("_.*$", "")            -- Zusätze wie „_t0“
 	build = build:gsub("^%a+", "")            -- Präfix vor den Ziffern (Forever-Rechner)
 	local ranks = {}
 	for part in (build .. "-"):gmatch("([^%-]*)%-") do ranks[#ranks + 1] = part end
 	if #ranks == 0 or #ranks > 3 or not build:match("^[%d%-]*$") then return nil, L.IMPORT_INVALID end
-	if not order:match("^[%w]+$") then return nil, L.IMPORT_INVALID end
+	if order and not order:match("^[%w]+$") then return nil, L.IMPORT_INVALID end
+	if not build:match("[1-9]") then return nil, L.IMPORT_INVALID end
 	return { class = class:lower(), ranks = ranks, order = order }
 end
 
@@ -589,10 +590,11 @@ end
 
 -- Wandelt einen gelesenen Link in Schritte um. Jede Unstimmigkeit (Ränge passen nicht zum Baum,
 -- Reihenfolge widerspricht den Endrängen, Regeln verletzt) bricht ab, statt etwas Falsches zu speichern.
-function Model.ImportWowhead(m, parsed)
+-- Endränge aus dem Link: final[nodeID] = Rang, points[Baum-Index] = Punkte; nil + Fehler bei Unstimmigkeit
+function Model.WowheadRanks(m, parsed)
 	if not m then return nil, L.ERR_NOT_OPEN end
 	local lists = TreeLists(m)
-	local final = {}
+	local final, points, total = {}, {}, 0
 	for t, digits in ipairs(parsed.ranks) do
 		local list = lists[t]
 		if #digits > 0 and (not list or #digits > #list) then return nil, L.IMPORT_MISMATCH end
@@ -602,8 +604,85 @@ function Model.ImportWowhead(m, parsed)
 				local n = list[i]
 				if r > n.maxRanks then return nil, L.IMPORT_MISMATCH end
 				final[n.id] = r
+				points[t] = (points[t] or 0) + r
+				total = total + r
 			end
 		end
+	end
+	if total == 0 or total > ns.MAX_POINTS then return nil, L.IMPORT_MISMATCH end
+	return final, points, lists
+end
+
+-- Reihenfolge erzeugen, wenn der Link keine enthält („Faustregel“): Bäume nacheinander, zuerst der gewählte, dann
+-- die übrigen nach Punkten. Im Baum bei jedem Punkt das erste, was die Regeln erlauben, in dieser Rangfolge:
+-- 1. Talente mit nur einem Punkt (meist Fähigkeiten/Capstones) – sobald sie frei sind,
+-- 2. Talente, die eine Voraussetzung hatten (jetzt freigeschaltet),
+-- 3. Voraussetzungen für noch offene Talente (damit diese früher frei werden),
+-- 4. angefangene Talente fertig machen,
+-- 5. sonst von oben nach unten, links nach rechts.
+-- Da die Endränge gültig sind und Punkte nie etwas sperren, geht das immer auf.
+function Model.GenerateOrder(m, final, lists, firstTree)
+	local trees = {}
+	for t in ipairs(lists) do trees[#trees + 1] = t end
+	local pts = {}
+	for t, list in ipairs(lists) do
+		pts[t] = 0
+		for _, n in ipairs(list) do pts[t] = pts[t] + (final[n.id] or 0) end
+	end
+	table.sort(trees, function(a, b)
+		if a == firstTree or b == firstTree then return a == firstTree end
+		if pts[a] ~= pts[b] then return pts[a] > pts[b] end
+		return a < b
+	end)
+
+	local s = { ranks = {}, groupPts = {}, total = 0 }
+	local steps = {}
+	local function Unlocks(n)
+		for _, e in ipairs(n.edges) do
+			local t = m.nodes[e.targetNode]
+			if t and (final[t.id] or 0) > (s.ranks[t.id] or 0) then return true end
+		end
+		return false
+	end
+	local function Class(n)
+		if final[n.id] == 1 then return 1 end
+		if #n.required > 0 or #n.sufficient > 0 then return 2 end
+		if Unlocks(n) then return 3 end
+		if (s.ranks[n.id] or 0) > 0 then return 4 end
+		return 5
+	end
+	for _, t in ipairs(trees) do
+		local list = lists[t]
+		while true do
+			local best, bestKey
+			for pos, n in ipairs(list) do
+				if (final[n.id] or 0) > (s.ranks[n.id] or 0) and Model.CanAdd(m, s, n.id) then
+					local key = Class(n) * 1000 + pos   -- pos: Reihe, dann Spalte (TreeLists)
+					if not bestKey or key < bestKey then best, bestKey = n, key end
+				end
+			end
+			if not best then break end
+			Model.Apply(m, s, best.id)
+			steps[#steps + 1] = { node = best.id, spell = best.spellID }
+		end
+		for _, n in ipairs(list) do
+			if (final[n.id] or 0) ~= (s.ranks[n.id] or 0) then return nil, L.IMPORT_MISMATCH end
+		end
+	end
+	return steps
+end
+
+function Model.ImportWowhead(m, parsed, firstTree)
+	local final, points, lists = Model.WowheadRanks(m, parsed)
+	if not final then return nil, points end
+	if not parsed.order then
+		local steps, err = Model.GenerateOrder(m, final, lists, firstTree)
+		if not steps then return nil, err end
+		local bad = Model.Validate(m, steps)
+		for i = 1, #steps do
+			if bad[i] then return nil, L.IMPORT_RULES:format(ns.LevelForStep(i), bad[i]) end
+		end
+		return steps
 	end
 	local steps, count, tab = {}, {}, nil
 	for ch in parsed.order:gmatch(".") do

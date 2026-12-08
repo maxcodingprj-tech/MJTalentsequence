@@ -14,6 +14,11 @@
   earlier than planned, or points the sequence doesn't contain), a warning icon appears on the bar. Click it to
   *Adjust* the sequence automatically: points you already have move to the front, the rest keeps its order. You
   can also save the adjusted version as a new sequence. Switching, copying or importing a sequence asks right away.
+- **"Adjust to my talents automatically"** (menu and settings): the bar follows your learned talents without
+  touching the saved sequence – handy if you deviate a little but want to keep the original.
+- **Wowhead links without a talent order** can be imported now. If points are spread over several trees, you pick
+  the tree to start with. The order is built tree by tree: single-point talents as soon as they unlock, then talents
+  behind a prerequisite, prerequisites themselves, finishing started talents, otherwise top to bottom.
 
 ## 1.1.0 (07.12.2026)
 

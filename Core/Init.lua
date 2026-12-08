@@ -70,7 +70,7 @@ function ns.SafeCall(fn, ...)
 end
 
 ---------------------------------------------------------------- SavedVariables
-ns.DEFAULTS = { tooltips = true, minimal = false }
+ns.DEFAULTS = { tooltips = true, minimal = false, autoAdjust = false }
 
 -- Nur gültige Schritte behalten: { node = Zahl, spell = Zahl|nil }, höchstens MAX_POINTS
 local function CleanSteps(list)
