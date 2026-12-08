@@ -72,16 +72,40 @@ local function PopupEditBox(popup)
 end
 
 -- asNew: als eigene Sequenz anlegen und aktivieren, statt die aktive zu ersetzen
-local function ApplyImport(steps, spec, asNew)
-	if asNew then
-		ns:SetActiveSequence(spec, ns:AddSequence(L.SEQ_IMPORT_NAME, {}))
+-- Standardname eines Imports: Quelle + Baum mit den meisten Punkten, z. B. „WH-Assassination“, „ICV-Combat“
+function ns.ImportName(steps, source)
+	local m = ns.model
+	local pts, best = {}, nil
+	for _, st in ipairs(steps) do
+		local n = m and m.nodes[st.node]
+		if n then pts[n.group] = (pts[n.group] or 0) + 1 end
 	end
-	local target = ns:GetSteps(spec)
-	wipe(target)
-	for i, st in ipairs(steps) do target[i] = st end
+	for _, g in ipairs(m and m.groupOrder or {}) do
+		if (pts[g] or 0) > 0 and (not best or pts[g] > pts[best]) then best = g end
+	end
+	local tree = best and m.groupNames[best]
+	return tree and (source .. "-" .. tree) or source
+end
+
+-- asNew: als eigene Sequenz anlegen und aktivieren, statt die aktive zu ersetzen. Neue (oder bisher leere)
+-- Sequenzen bekommen den Standardnamen und gleich die Frage nach einem eigenen Namen.
+local function ApplyImport(steps, spec, asNew, source)
+	local name = ns.ImportName(steps, source or "WH")
+	local fresh = asNew or #ns:GetSteps(spec) == 0
+	if asNew then
+		ns:SetActiveSequence(spec, ns:AddSequence(name, {}))
+	end
+	local seq, index = ns:GetSequence(spec)
+	if fresh and not asNew then ns:RenameSequence(index, name) end
+	wipe(seq.steps)
+	for i, st in ipairs(steps) do seq.steps[i] = st end
 	ns.Print(L.IMPORTED:format(#steps, ns.MAX_POINTS))
-	if asNew then ns.Print(L.SEQ_CREATED:format(ns:GetSequence(spec).name)) end
+	if asNew then ns.Print(L.SEQ_CREATED:format(seq.name)) end
 	if ns.bar then ns.bar:OfferAdjust() end
+	if fresh and ns.bar then
+		ns.bar.pendingIndex = index
+		StaticPopup_Show("MJTALENTSEQUENCE_RENAME", seq.name)
+	end
 end
 
 local function Fail(err)
@@ -106,7 +130,7 @@ function ns.DoImport(text, firstTree)
 		ns.Recorder:Stop()
 		local steps, e = ns.Model.ImportIcyVeins(ns.Model.Build(bar.tf), icy, icy.class or myClass)
 		if not steps then return Fail(e) end
-		return ns.FinishImport(steps, bar:CurrentSpec())
+		return ns.FinishImport(steps, bar:CurrentSpec(), "ICV")
 	end
 
 	local parsed, err = ns.Model.ParseWowhead(text)
@@ -135,16 +159,16 @@ function ns.DoImport(text, firstTree)
 	steps, err = ns.Model.ImportWowhead(m, parsed, firstTree)
 	if not steps then return Fail(err) end
 	if not parsed.order then ns.Print(L.IMPORT_GENERATED) end
-	ns.FinishImport(steps, spec)
+	ns.FinishImport(steps, spec, "WH")
 end
 
 -- Fertige Schritte übernehmen: in eine leere Sequenz direkt, sonst Ersetzen / Neue Sequenz
-function ns.FinishImport(steps, spec)
+function ns.FinishImport(steps, spec, source)
 	if #ns:GetSteps(spec) > 0 then
-		pendingImport = { steps = steps, spec = spec }
+		pendingImport = { steps = steps, spec = spec, source = source }
 		StaticPopup_Show("MJTALENTSEQUENCE_IMPORT_REPLACE", ns:GetSequence(spec).name)
 	else
-		ApplyImport(steps, spec)
+		ApplyImport(steps, spec, false, source)
 	end
 end
 
@@ -204,11 +228,11 @@ StaticPopupDialogs.MJTALENTSEQUENCE_IMPORT_REPLACE = {
 	button2 = CANCEL,
 	button3 = L.BUTTON_IMPORT_NEW,
 	OnAccept = function()
-		if pendingImport then ApplyImport(pendingImport.steps, pendingImport.spec) end
+		if pendingImport then ApplyImport(pendingImport.steps, pendingImport.spec, false, pendingImport.source) end
 		pendingImport = nil
 	end,
 	OnAlt = function()
-		if pendingImport then ApplyImport(pendingImport.steps, pendingImport.spec, true) end
+		if pendingImport then ApplyImport(pendingImport.steps, pendingImport.spec, true, pendingImport.source) end
 		pendingImport = nil
 	end,
 	OnCancel = function() pendingImport = nil end,

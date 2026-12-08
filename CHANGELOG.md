@@ -9,7 +9,9 @@
   Wowhead import, rule check, Minimal Footprint, tooltips – so you never have to leave the talent window
   (Blizzard's settings window closes it).
 - Right-clicking the record button no longer opens the menu; it sometimes ended up asking to record instead.
-- Wowhead import into a sequence that already has talents now offers *Replace* or *New sequence*.
+- Wowhead import into a sequence that already has talents now offers *Replace* or *New sequence*. Imported
+  sequences are named after source and main tree (e.g. `WH-Combat`, `ICV-Assassination`), and you can type your own
+  name right away.
 - **Sequence vs. your talents:** if the talents you already have don't match the sequence (a point learned
   earlier than planned, or points the sequence doesn't contain), a warning icon appears on the bar. Click it to
   *Adjust* the sequence automatically: points you already have move to the front, the rest keeps its order. You

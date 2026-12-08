@@ -99,7 +99,9 @@ allein ist auf CurseForge schon ein Classic-Addon).
 - **Menü statt Blizzard-Einstellungen** (das Einstellungsfenster schließt das Talentfenster): Sequenzen (Auswahl),
   „Sequenz verwalten“ (neu, kopieren, umbenennen, leeren, löschen), Wowhead-Import, Regel-Prüfung, Minimal Footprint,
   Tooltips. Die Blizzard-Seite bleibt für `/mjts` und das AddOn-Menü.
-- Wowhead-Import in eine nicht leere Sequenz: *Ersetzen* oder *Neue Sequenz* („Wowhead“).
+- Import in eine nicht leere Sequenz: *Ersetzen* (Name bleibt) oder *Neue Sequenz*. Neue oder bisher leere Sequenz:
+  Standardname `WH-<Baum>` bzw. `ICV-<Baum>` (Baum mit den meisten Punkten, Name aus dem Spiel) und gleich die
+  Umbenennen-Frage (Wunsch Max 08.12.).
 - **Abgleich mit der echten Skillung** (Wunsch 08.12.: „wir ändern die Reihenfolge nicht, füllen nur die Lücken“):
   `Model.Adjust` – vorne alle schon gelernten Punkte in der Reihenfolge der Sequenz, Punkte, die die Sequenz nicht
   enthält (nach Baum, Reihe, Spalte), werden gierig dort eingeordnet, wo die Regeln sie zuerst erlauben; dahinter der
@@ -139,7 +141,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (239 Prüfungen, inkl. Locales-Vollständigkeit).
+  (243 Prüfungen, inkl. Locales-Vollständigkeit).
 - Ingame (BugSack offen):
   1. Login mit Stub → Chat-Hinweis „übernommen“, Leiste zeigt alte Reihenfolge.
   2. Neue Aufnahme auf einem Charakter mit schon vergebenen Punkten (Schwellen dürfen erst mit aufgenommenen Punkten
@@ -154,8 +156,8 @@ allein ist auf CurseForge schon ein Classic-Addon).
      Abgleich: Charakter mit Punkten, Sequenz kopieren und darin einen gelernten Punkt nach hinten verschieben →
      Warnsymbol, Anpassen; Sequenz mit fehlendem gelernten Talent → „nicht in der Sequenz“, Neue Sequenz.
      Option „Automatisch anpassen“ an/aus. Wowhead-Link ohne Reihenfolge (ein Baum / mehrere Bäume mit Auswahl),
-     erzeugte Reihenfolge im Spiel auf Plausibilität prüfen. Icy-Veins-Link von Max (Schurke) importieren:
-     51 Punkte, keine Fehlermeldung → bestätigt, dass `nodeId` = TraitNodeID im Spiel.
+     erzeugte Reihenfolge im Spiel auf Plausibilität prüfen. Icy-Veins-Link von Max (Schurke) importiert:
+     funktioniert (08.12.) → `nodeId` = TraitNodeID im Spiel bestätigt.
 
 ## Stand
 - 1.0.0 (06.12.2026): Review + Umbenennung, Ingame getestet (Schwellen, Kompakt-Modus), Smoke-Test grün.
@@ -174,7 +176,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
 1. Ingame-Test 1.1.0 (Import mit echtem Link, Einfügemarke, Abzeichen), danach Tag `v1.1.0`.
 2. Wowhead-Import an mehreren Klassen im Spiel prüfen (Zuordnung Wowhead-Index → Talent über Reihe/Spalte;
    Alphabet über 20 Talente pro Baum hinaus nur geraten: `x`, `y`).
-3. ~~Icy-Veins-Import~~ – erledigt in 1.2.0 (Ingame-Bestätigung der TraitNodeIDs steht aus).
+3. ~~Icy-Veins-Import~~ – erledigt in 1.2.0, im Spiel bestätigt (08.12.).
 4. Rahmen der Leiste passt noch nicht ganz zum Fenster-Rahmen.
 5. Idee: Export/Import als Text, um Reihenfolgen zu teilen.
 6. Ingame-Test 1.2.0 (Testplan Punkt 6), danach nach `main` und Tag.
