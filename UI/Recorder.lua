@@ -162,12 +162,6 @@ function Rec:Undo()
 	ns.bar:Refresh()
 end
 
-function Rec:Clear()
-	local spec = recording and self.spec or ns.bar:CurrentSpec()
-	wipe(ns:GetSteps(spec))
-	ns.bar:Refresh()
-end
-
 ---------------------------------------------------------------- Blizzard-Teile ausblenden
 -- Rangzahl, Leuchten und Schwellen-Kästchen zeigen den echten Zustand des Charakters und würden der
 -- Aufnahme widersprechen. Sie werden nur unsichtbar gemacht (Alpha) und danach exakt zurückgesetzt.
@@ -383,17 +377,6 @@ StaticPopupDialogs.MJTALENTSEQUENCE_OVERWRITE = {
 	button3 = L.BUTTON_RECORD_NEW,
 	OnAccept = function() Rec:Start("edit") end,
 	OnAlt = function() Rec:Start("overwrite") end,
-	timeout = 0,
-	whileDead = true,
-	hideOnEscape = true,
-	preferredIndex = 3,
-}
-
-StaticPopupDialogs.MJTALENTSEQUENCE_CLEAR = {
-	text = L.CONFIRM_CLEAR,
-	button1 = YES,
-	button2 = NO,
-	OnAccept = function() Rec:Clear() end,
 	timeout = 0,
 	whileDead = true,
 	hideOnEscape = true,

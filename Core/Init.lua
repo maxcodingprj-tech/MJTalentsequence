@@ -95,11 +95,49 @@ local function CleanSpecs(specs)
 	return out
 end
 
-local function HasSteps(specs)
-	for _, s in pairs(specs) do
+local function HasSteps(list)
+	for _, s in pairs(list) do
 		if s.steps and #s.steps > 0 then return true end
 	end
 	return false
+end
+
+ns.MAX_NAME = 40
+
+local function CleanName(name)
+	if type(name) ~= "string" then return nil end
+	name = name:gsub("[%c|]", ""):match("^%s*(.-)%s*$")
+	if name == "" then return nil end
+	if #name > ns.MAX_NAME then name = name:sub(1, ns.MAX_NAME) end
+	return name
+end
+
+-- Mehrere Sequenzen pro Charakter (ab 1.2.0): sequences = { {name, steps}, … }, active[1|2] = Index.
+-- Die Bäume gehören zur Klasse, deshalb kann jede Spec-Gruppe jede Sequenz verwenden.
+local function CleanSequences(list)
+	local out = {}
+	if type(list) ~= "table" then return out end
+	for _, seq in ipairs(list) do
+		if type(seq) == "table" then
+			out[#out + 1] = { name = CleanName(seq.name) or ns.L.SEQ_DEFAULT:format(#out + 1), steps = CleanSteps(seq.steps) }
+		end
+	end
+	return out
+end
+
+local function SpecName(spec)
+	return spec == 2 and ns.L.SEQ_SECONDARY or ns.L.SEQ_PRIMARY
+end
+
+-- Alte Ablage specs[1|2].steps (1.0/1.1, MJTalentPath) als Sequenzen anhängen
+local function AppendSpecs(c, specs)
+	for _, spec in ipairs({ 1, 2 }) do
+		local s = specs[spec]
+		if s and #s.steps > 0 then
+			c.sequences[#c.sequences + 1] = { name = ns:UniqueName(SpecName(spec)), steps = s.steps }
+			c.active[spec] = #c.sequences
+		end
+	end
 end
 
 local function InitDB()
@@ -107,7 +145,21 @@ local function InitDB()
 	if type(db) ~= "table" then db = {} end
 	local c = MJTalentSequenceCharDB
 	if type(c) ~= "table" then c = {} end
-	c.specs = CleanSpecs(c.specs)
+	ns.cdb = c
+
+	local oldSpecs = CleanSpecs(c.specs)
+	c.sequences = CleanSequences(c.sequences)
+	local active = type(c.active) == "table" and c.active or {}
+	c.active = {}
+	for _, spec in ipairs({ 1, 2 }) do
+		local i = active[spec]
+		if type(i) == "number" and c.sequences[i] then c.active[spec] = i end
+	end
+	-- Umstellung 1.1 -> 1.2: Reihenfolge je Spec wird zur Sequenz „Primary“/„Secondary“
+	if c.specs ~= nil then
+		AppendSpecs(c, oldSpecs)
+		c.specs = nil
+	end
 
 	-- Einmalige Übernahme aus dem Vorgänger MJTalentPath (dessen Daten sind nur geladen,
 	-- solange der alte Ordner noch installiert ist; OptionalDeps sorgt für die Reihenfolge)
@@ -119,8 +171,8 @@ local function InitDB()
 	end
 	if not c.legacyImported and type(oldChar) == "table" then
 		local old = CleanSpecs(oldChar.specs)
-		if HasSteps(old) and not HasSteps(c.specs) then
-			c.specs = old
+		if HasSteps(old) and not HasSteps(c.sequences) then
+			AppendSpecs(c, old)
 			ns.migrated = true
 		end
 		c.legacyImported = true
@@ -131,19 +183,87 @@ local function InitDB()
 	end
 	-- Gemerkte Punkte-Schwellen je Spiel-Bedingung (condID -> Punkte), accountweit
 	if type(db.gateCache) ~= "table" then db.gateCache = {} end
-	db.version, c.version = 1, 1
+	db.version, c.version = 1, 2
 	MJTalentSequenceDB, MJTalentSequenceCharDB = db, c
 	ns.db, ns.cdb = db, c
 end
 
--- Liste der Schritte { node = nodeID, spell = spellID } einer Spec-Gruppe (1 = Primary, 2 = Secondary)
-function ns:GetSteps(specGroup)
-	local s = self.cdb.specs[specGroup]
-	if not s then
-		s = { steps = {} }
-		self.cdb.specs[specGroup] = s
+---------------------------------------------------------------- Sequenzen
+function ns:Sequences()
+	return self.cdb.sequences
+end
+
+-- Name, den noch keine Sequenz trägt (sonst „Name 2“, „Name 3“ …)
+function ns:UniqueName(base)
+	local taken = {}
+	for _, seq in ipairs(self.cdb.sequences) do taken[seq.name:lower()] = true end
+	base = CleanName(base) or ns.L.SEQ_DEFAULT:format(#self.cdb.sequences + 1)
+	if not taken[base:lower()] then return base end
+	for n = 2, 999 do
+		local name = ("%s %d"):format(base:sub(1, ns.MAX_NAME - 4), n)
+		if not taken[name:lower()] then return name end
 	end
-	return s.steps
+	return base
+end
+
+function ns:AddSequence(name, steps)
+	local list = self.cdb.sequences
+	list[#list + 1] = { name = self:UniqueName(name), steps = steps or {} }
+	return #list
+end
+
+-- Aktive Sequenz einer Spec-Gruppe (1 = Primary, 2 = Secondary); fehlt sie, wird sie angelegt
+function ns:GetSequence(specGroup)
+	local c = self.cdb
+	local i = c.active[specGroup]
+	if not (i and c.sequences[i]) then
+		i = self:AddSequence(SpecName(specGroup))
+		c.active[specGroup] = i
+	end
+	return c.sequences[i], i
+end
+
+-- Liste der Schritte { node = nodeID, spell = spellID } der aktiven Sequenz einer Spec-Gruppe
+function ns:GetSteps(specGroup)
+	return (self:GetSequence(specGroup)).steps
+end
+
+function ns:SetActiveSequence(specGroup, index)
+	if self.cdb.sequences[index] then self.cdb.active[specGroup] = index end
+end
+
+function ns:RenameSequence(index, name)
+	local seq = self.cdb.sequences[index]
+	name = CleanName(name)
+	if not seq or not name then return false end
+	if name:lower() ~= seq.name:lower() then name = self:UniqueName(name) end
+	seq.name = name
+	return true
+end
+
+-- Sequenz löschen; Spec-Gruppen, die sie benutzt haben, wechseln auf eine andere (die nicht schon die
+-- andere Spec-Gruppe benutzt), sonst wird beim nächsten Zugriff eine leere angelegt
+function ns:DeleteSequence(index)
+	local c = self.cdb
+	if not c.sequences[index] then return false end
+	table.remove(c.sequences, index)
+	local orphaned = {}
+	for _, spec in ipairs({ 1, 2 }) do
+		local i = c.active[spec]
+		if i == index then
+			c.active[spec] = nil
+			orphaned[#orphaned + 1] = spec
+		elseif i and i > index then
+			c.active[spec] = i - 1
+		end
+	end
+	for _, spec in ipairs(orphaned) do
+		local other = c.active[3 - spec]
+		for i = 1, #c.sequences do
+			if i ~= other then c.active[spec] = i break end
+		end
+	end
+	return true
 end
 
 ---------------------------------------------------------------- Start

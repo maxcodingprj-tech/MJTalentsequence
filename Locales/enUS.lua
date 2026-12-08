@@ -19,7 +19,7 @@ L.RECORDED = "Recorded: %d/%d"
 
 -- Aufnahme-Knopf
 L.TOOLTIP_RECORD = "Record your talent order"
-L.TOOLTIP_RECORD_HINT = "Right-click: menu  ·  Shift-click: hide tooltips"
+L.TOOLTIP_RECORD_HINT = "Shift-click: hide tooltips"
 L.TOOLTIP_STOP = "Stop recording (Esc)"
 
 -- Regeln
@@ -34,11 +34,11 @@ L.ERR_NOT_OPEN = "Open the talent window first."
 L.ERR_NO_CONFIG = "This specialization has no talent tree yet."
 
 -- Menü, Rückfragen, Chat
-L.MENU_CLEAR = "Clear sequence"
+L.MENU_CLEAR = "Clear sequence…"
 L.MENU_TOOLTIPS = "Show tooltips"
-L.MENU_SETTINGS = "Settings…"
+
 L.CONFIRM_OVERWRITE = "Your talent sequence is complete.\nEdit it, or record a new one? Recording a new one replaces the current sequence."
-L.CONFIRM_CLEAR = "Clear the talent sequence for this specialization?"
+L.CONFIRM_CLEAR = "Clear all talents from the sequence \"%s\"?"
 L.DONE = "Talent sequence saved: %d/%d points."
 L.MIGRATED = "Your talent sequence from MJTalentPath was imported. You can delete the MJTalentPath folder now."
 
@@ -67,5 +67,30 @@ L.IMPORT_NO_ORDER = "The link has no talent order. Open the \"Talent Order\" pan
 L.IMPORT_MISMATCH = "The link doesn't match your talent tree (different class or game version?). Nothing was imported."
 L.IMPORT_RULES = "The imported order breaks the talent rules at level %d: %s"
 L.IMPORT_WRONG_CLASS = "That link is for a different class."
-L.CONFIRM_IMPORT_REPLACE = "Replace the talent sequence of this specialization with the imported one?"
+L.CONFIRM_IMPORT_REPLACE = "Replace the sequence \"%s\" with the imported one, or import it as a new sequence?"
 L.IMPORTED = "Talent sequence imported: %d/%d points."
+
+-- Sequenzen (1.2.0)
+L.SEQ_DEFAULT = "Sequence %d"
+L.SEQ_PRIMARY = "Primary"
+L.SEQ_SECONDARY = "Secondary"
+L.SEQ_IMPORT_NAME = "Wowhead"
+L.SEQ_COPY_NAME = "%s (copy)"
+L.SEQ_CURRENT = "Sequence: %s"
+L.SEQ_ENTRY = "%s  (%d/%d)"
+L.SEQ_FOR_PRIMARY = "Sequence for Primary"
+L.SEQ_FOR_SECONDARY = "Sequence for Secondary"
+L.SEQ_SWITCHED = "Now using the sequence \"%s\"."
+L.SEQ_CREATED = "New sequence \"%s\" created."
+L.SEQ_RENAME_PROMPT = "New name for the sequence \"%s\":"
+L.CONFIRM_DELETE = "Delete the sequence \"%s\"? This can't be undone."
+L.TOOLTIP_MENU = "Menu and settings"
+L.TOOLTIP_MENU_HINT = "Switch or manage sequences, import, options"
+L.MENU_MANAGE = "Manage sequence"
+L.MENU_SEQ_NEW = "New empty sequence"
+L.MENU_SEQ_COPY = "Copy this sequence"
+L.MENU_SEQ_RENAME = "Rename…"
+L.MENU_SEQ_DELETE = "Delete sequence…"
+L.MENU_CHECK = "Compare rules with the game"
+L.BUTTON_REPLACE = "Replace"
+L.BUTTON_IMPORT_NEW = "New sequence"

@@ -19,7 +19,7 @@ L.RECORDED = "Aufgenommen: %d/%d"
 
 -- Aufnahme-Knopf
 L.TOOLTIP_RECORD = "Talent-Reihenfolge aufnehmen"
-L.TOOLTIP_RECORD_HINT = "Rechtsklick: Menü  ·  Shift-Klick: Tooltips aus"
+L.TOOLTIP_RECORD_HINT = "Shift-Klick: Tooltips aus"
 L.TOOLTIP_STOP = "Aufnahme beenden (Esc)"
 
 -- Regeln
@@ -34,11 +34,11 @@ L.ERR_NOT_OPEN = "Öffne zuerst das Talentfenster."
 L.ERR_NO_CONFIG = "Diese Spezialisierung hat noch keinen Talentbaum."
 
 -- Menü, Rückfragen, Chat
-L.MENU_CLEAR = "Reihenfolge löschen"
+L.MENU_CLEAR = "Sequenz leeren …"
 L.MENU_TOOLTIPS = "Tooltips anzeigen"
-L.MENU_SETTINGS = "Einstellungen …"
+
 L.CONFIRM_OVERWRITE = "Deine Talent-Reihenfolge ist vollständig.\nBearbeiten oder neu aufnehmen? Neu aufnehmen ersetzt die aktuelle Reihenfolge."
-L.CONFIRM_CLEAR = "Talent-Reihenfolge für diese Spezialisierung löschen?"
+L.CONFIRM_CLEAR = "Alle Talente aus der Sequenz „%s“ entfernen?"
 L.DONE = "Talent-Reihenfolge gespeichert: %d/%d Punkte."
 L.MIGRATED = "Deine Talent-Reihenfolge aus MJTalentPath wurde übernommen. Den Ordner MJTalentPath kannst du jetzt löschen."
 
@@ -67,5 +67,30 @@ L.IMPORT_NO_ORDER = "Der Link enthält keine Reihenfolge. Öffne im Wowhead-Rech
 L.IMPORT_MISMATCH = "Der Link passt nicht zu deinem Talentbaum (andere Klasse oder Spielversion?). Nichts wurde importiert."
 L.IMPORT_RULES = "Die importierte Reihenfolge verletzt bei Stufe %d die Talentregeln: %s"
 L.IMPORT_WRONG_CLASS = "Dieser Link ist für eine andere Klasse."
-L.CONFIRM_IMPORT_REPLACE = "Talent-Reihenfolge dieser Spezialisierung durch die importierte ersetzen?"
+L.CONFIRM_IMPORT_REPLACE = "Sequenz „%s“ durch die importierte ersetzen oder als neue Sequenz importieren?"
 L.IMPORTED = "Talent-Reihenfolge importiert: %d/%d Punkte."
+
+-- Sequenzen (1.2.0)
+L.SEQ_DEFAULT = "Sequenz %d"
+L.SEQ_PRIMARY = "Primär"
+L.SEQ_SECONDARY = "Sekundär"
+L.SEQ_IMPORT_NAME = "Wowhead"
+L.SEQ_COPY_NAME = "%s (Kopie)"
+L.SEQ_CURRENT = "Sequenz: %s"
+L.SEQ_ENTRY = "%s  (%d/%d)"
+L.SEQ_FOR_PRIMARY = "Sequenz für Primär"
+L.SEQ_FOR_SECONDARY = "Sequenz für Sekundär"
+L.SEQ_SWITCHED = "Aktive Sequenz: „%s“."
+L.SEQ_CREATED = "Neue Sequenz „%s“ angelegt."
+L.SEQ_RENAME_PROMPT = "Neuer Name für die Sequenz „%s“:"
+L.CONFIRM_DELETE = "Sequenz „%s“ löschen? Das lässt sich nicht rückgängig machen."
+L.TOOLTIP_MENU = "Menü und Einstellungen"
+L.TOOLTIP_MENU_HINT = "Sequenz wechseln oder verwalten, Import, Optionen"
+L.MENU_MANAGE = "Sequenz verwalten"
+L.MENU_SEQ_NEW = "Neue leere Sequenz"
+L.MENU_SEQ_COPY = "Diese Sequenz kopieren"
+L.MENU_SEQ_RENAME = "Umbenennen …"
+L.MENU_SEQ_DELETE = "Sequenz löschen …"
+L.MENU_CHECK = "Regeln mit dem Spiel vergleichen"
+L.BUTTON_REPLACE = "Ersetzen"
+L.BUTTON_IMPORT_NEW = "Neue Sequenz"

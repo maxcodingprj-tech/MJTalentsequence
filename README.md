@@ -14,7 +14,8 @@ No website, no import strings, no guessing. Open your talents, click the record 
 - **See what you already have.** While recording, talents your character has already learned show a small blue rank badge.
 - **Follow it while levelling.** A bar below the talent window shows the whole sequence with the level for each point. Talents you already have are ticked off, the next one is highlighted in the bar and glows in the tree – but only when you actually have a free talent point.
 - **Starts where you are.** Already level 25? Everything you've learned counts as done, the next talent is the first one you're missing.
-- **Dual spec:** primary and secondary specialization each have their own sequence, saved per character. The glow follows your active spec.
+- **As many sequences as you like.** Keep a levelling sequence, a respec plan and a few experiments side by side, saved per character. Switch, copy, rename or delete them in the menu – nothing gets overwritten by accident.
+- **Dual spec:** primary and secondary specialization each pick their own sequence (or share one). The glow follows your active spec.
 - **Minimal Footprint** (optional): a small panel next to the window with just the record button and your next two talents.
 - **Warns about broken sequences.** If a talent changes in a patch, the affected step is marked red with the reason.
 - Tooltips everywhere, and they can be turned off (Shift-click the record button or an icon).
@@ -27,7 +28,7 @@ No website, no import strings, no guessing. Open your talents, click the record 
 3. Click your talents in the order you want to learn them. Right-click to undo, Esc to stop.
 4. Level up: the next talent glows when you have a free point.
 
-Right-click the record button for the menu (import from Wowhead, clear sequence, Minimal Footprint, tooltips, settings).
+The small cog above the record button opens the menu: pick or manage sequences, import from Wowhead, compare the rules with the game, Minimal Footprint and tooltips – all without leaving the talent window.
 
 ## Commands
 
@@ -47,4 +48,4 @@ Right-click the record button for the menu (import from Wowhead, clear sequence,
 
 **Talent-Reihenfolge direkt im Talentfenster aufnehmen und beim Leveln Punkt für Punkt abarbeiten.**
 
-Talentfenster öffnen, links auf den Aufnahme-Knopf klicken, Talente in der gewünschten Reihenfolge anklicken (Rechtsklick: zurück, Esc: beenden). Während der Aufnahme zeigt der Baum den geplanten Stand: grün wählbar, gold voll, ausgegraut und gesperrt, wenn im Baum noch Punkte fehlen. Die Regeln kommen aus den Daten des Spiels und gelten für alle Klassen. Beim Leveln zeigt die Leiste unter dem Fenster die nächsten Talente; das nächste leuchtet, sobald ein Talentpunkt frei ist. `/mjts` öffnet die Einstellungen, `/mjts check` vergleicht die Regeln mit dem Spiel.
+Talentfenster öffnen, links auf den Aufnahme-Knopf klicken, Talente in der gewünschten Reihenfolge anklicken (Rechtsklick: zurück, Esc: beenden). Das Zahnrad über dem Aufnahme-Knopf öffnet das Menü: beliebig viele Sequenzen pro Charakter anlegen, wechseln, kopieren, umbenennen, löschen, Wowhead-Import und alle Optionen. Während der Aufnahme zeigt der Baum den geplanten Stand: grün wählbar, gold voll, ausgegraut und gesperrt, wenn im Baum noch Punkte fehlen. Die Regeln kommen aus den Daten des Spiels und gelten für alle Klassen. Beim Leveln zeigt die Leiste unter dem Fenster die nächsten Talente; das nächste leuchtet, sobald ein Talentpunkt frei ist. `/mjts` öffnet die Einstellungen, `/mjts check` vergleicht die Regeln mit dem Spiel.

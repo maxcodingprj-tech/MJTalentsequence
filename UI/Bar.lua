@@ -9,6 +9,7 @@ ns.Bar = Bar
 local BAR_HEIGHT = 64
 local TRACK_LEFT = 50
 local REC_WIDTH = 30
+local COG_HEIGHT = 18
 local SIDE_WIDTH = 58
 local BRONZE = { 0.62, 0.46, 0.27 }
 local BRONZE_DARK = { 0.24, 0.17, 0.09 }
@@ -161,11 +162,17 @@ local function Circle(owner, layer, sub, size, color)
 	return tex
 end
 
--- Dezenter Bronze-Knopf; während der Aufnahme pulsiert er rot
+-- Name der Sequenz, die gerade angezeigt bzw. aufgenommen wird
+function Bar:ShownSpec()
+	return ns.Recorder:IsRecording() and ns.Recorder.spec or self:CurrentSpec()
+end
+
+-- Dezenter Bronze-Knopf; während der Aufnahme pulsiert er rot. Nur Linksklick: Das Menü hat einen
+-- eigenen Knopf (Rechtsklick hier hat früher ab und zu die Aufnahme-Rückfrage ausgelöst).
 function Bar:CreateRecordButton(parent, anchor)
 	local rec = CreateFrame("Button", nil, parent)
 	rec:SetFrameLevel(parent:GetFrameLevel() + 2)
-	rec:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	rec:RegisterForClicks("LeftButtonUp")
 
 	rec.Bg = rec:CreateTexture(nil, "BACKGROUND", nil, 3)
 	rec.Bg:SetAllPoints()
@@ -181,9 +188,8 @@ function Bar:CreateRecordButton(parent, anchor)
 	rec.Hover:SetBlendMode("ADD")
 
 	rec:SetScript("OnClick", function(btn, mouse)
-		if mouse == "RightButton" then
-			Bar:OpenMenu(btn)
-		elseif IsShiftKeyDown() then
+		if mouse ~= "LeftButton" then return end
+		if IsShiftKeyDown() then
 			Bar:ToggleTooltips(btn)
 		else
 			ns.Recorder:Toggle()
@@ -195,11 +201,66 @@ function Bar:CreateRecordButton(parent, anchor)
 		if not ns.db.tooltips then return end
 		GameTooltip:SetOwner(btn, anchor or "ANCHOR_LEFT")
 		GameTooltip:SetText(ns.Recorder:IsRecording() and L.TOOLTIP_STOP or L.TOOLTIP_RECORD)
+		GameTooltip:AddLine(L.SEQ_CURRENT:format(ns:GetSequence(Bar:ShownSpec()).name), 1, 0.82, 0)
 		GameTooltip:AddLine(L.TOOLTIP_RECORD_HINT, 0.5, 0.5, 0.5)
 		GameTooltip:Show()
 	end)
 	rec:SetScript("OnLeave", GameTooltip_Hide)
 	return rec
+end
+
+-- Kleiner Knopf mit Zahnrad über dem Aufnahme-Knopf: öffnet das Menü mit allen Einstellungen
+-- (Blizzards Einstellungsfenster würde das Talentfenster schließen). Nochmal klicken schließt es.
+local COG_ATLAS = "QuestLog-icon-setting"
+function Bar:CreateSettingsButton(parent, anchor)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetFrameLevel(parent:GetFrameLevel() + 2)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b.Bg = b:CreateTexture(nil, "BACKGROUND", nil, 3)
+	b.Bg:SetAllPoints()
+	b.Bg:SetColorTexture(0.08, 0.06, 0.05, 0.9)
+	b.Icon = b:CreateTexture(nil, "ARTWORK")
+	b.Icon:SetAtlas(COG_ATLAS)
+	b.Icon:SetSize(13, 13)
+	b.Icon:SetPoint("CENTER", -1, 0)
+	b.Icon:SetVertexColor(BRONZE[1] + 0.25, BRONZE[2] + 0.25, BRONZE[3] + 0.2)
+	b.Hover = b:CreateTexture(nil, "HIGHLIGHT")
+	b.Hover:SetAtlas(COG_ATLAS)
+	b.Hover:SetAllPoints(b.Icon)
+	b.Hover:SetBlendMode("ADD")
+	b.Hover:SetAlpha(0.5)
+	-- Mausklick auf den Knopf schließt das offene Menü nicht vorab (sonst öffnet der Klick es gleich wieder)
+	function b:HandlesGlobalMouseEvent(button, event)
+		return event == "GLOBAL_MOUSE_DOWN" and (button == "LeftButton" or button == "RightButton")
+	end
+	b:SetScript("OnClick", function(btn, mouse)
+		if mouse == "LeftButton" and IsShiftKeyDown() then
+			Bar:ToggleTooltips(btn)
+			return
+		end
+		GameTooltip:Hide()
+		Bar:ToggleMenu(btn)
+	end)
+	b:SetScript("OnEnter", function(btn)
+		if not ns.db.tooltips then return end
+		GameTooltip:SetOwner(btn, anchor or "ANCHOR_LEFT")
+		GameTooltip:SetText(L.TOOLTIP_MENU)
+		GameTooltip:AddLine(L.SEQ_CURRENT:format(ns:GetSequence(Bar:ShownSpec()).name), 1, 0.82, 0)
+		GameTooltip:AddLine(L.TOOLTIP_MENU_HINT, 0.5, 0.5, 0.5)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	return b
+end
+
+-- Bronzene Trennlinie zwischen Zahnrad und Aufnahme-Knopf
+local function Divider(owner, a, b)
+	local d = owner:CreateTexture(nil, "ARTWORK", nil, 2)
+	d:SetColorTexture(BRONZE[1], BRONZE[2], BRONZE[3], 0.45)
+	d:SetHeight(1)
+	d:SetPoint("LEFT", a, "BOTTOMLEFT", 2, 0)
+	d:SetPoint("RIGHT", b or a, "BOTTOMRIGHT", -3, 0)
+	return d
 end
 
 function Bar:SetRecordState(rec, recording)
@@ -228,16 +289,22 @@ function Bar:Create(tf)
 	-- Forever-Metallrahmen; oben offen, damit die Leiste unter dem Fensterrand „herauswächst“
 	DecoratePanel(f, { "TopLeftCorner", "TopRightCorner", "TopEdge" })
 
-	-- Aufnahme-Button: senkrechter Streifen, der den linken Rahmen verbreitert
+	-- Senkrechter Streifen, der den linken Rahmen verbreitert: oben ein schmaler Zahnrad-Balken (Menü),
+	-- darunter der Aufnahme-Knopf
+	local cog = self:CreateSettingsButton(f, "ANCHOR_LEFT")
+	f.SettingsButton = cog
+	cog:SetPoint("TOPLEFT", 4, 0)
+	cog:SetSize(REC_WIDTH, COG_HEIGHT)
 	local rec = self:CreateRecordButton(f, "ANCHOR_LEFT")
 	f.RecordButton = rec
-	rec:SetPoint("TOPLEFT", 4, 0)
+	rec:SetPoint("TOPLEFT", cog, "BOTTOMLEFT", 0, -1)
 	rec:SetPoint("BOTTOMLEFT", 4, 0)
 	rec:SetWidth(REC_WIDTH)
+	f.StripDivider = Divider(f, cog)
 	rec.Edge = rec:CreateTexture(nil, "ARTWORK")
 	rec.Edge:SetAtlas("!UI-Frame-Metal-EdgeLeft", true)
 	rec.Edge:SetVertTile(true)
-	rec.Edge:SetPoint("TOPLEFT", rec, "TOPRIGHT", -4, 0)
+	rec.Edge:SetPoint("TOPLEFT", cog, "TOPRIGHT", -4, 0)
 	rec.Edge:SetPoint("BOTTOMLEFT", rec, "BOTTOMRIGHT", -4, 0)
 
 	-- Spur mit den Talent-Symbolen
@@ -430,11 +497,17 @@ function Bar:CreateSidePanel()
 	DecoratePanel(s, nil, true)
 	DecorateSideBorder(s)
 
+	local cog = self:CreateSettingsButton(s, "ANCHOR_LEFT")
+	s.SettingsButton = cog
+	cog:SetPoint("TOPLEFT", 6, -6)
+	cog:SetPoint("TOPRIGHT", -4, -6)
+	cog:SetHeight(16)
 	local rec = self:CreateRecordButton(s, "ANCHOR_LEFT")
 	s.RecordButton = rec
-	rec:SetPoint("TOPLEFT", 6, -6)
-	rec:SetPoint("TOPRIGHT", -4, -6)
+	rec:SetPoint("TOPLEFT", cog, "BOTTOMLEFT", 0, -1)
+	rec:SetPoint("TOPRIGHT", cog, "BOTTOMRIGHT", 0, -1)
 	rec:SetHeight(24)
+	s.CogDivider = Divider(s, cog)
 
 	s.Divider = s:CreateTexture(nil, "ARTWORK")
 	s.Divider:SetColorTexture(BRONZE[1], BRONZE[2], BRONZE[3], 0.45)
@@ -479,7 +552,7 @@ function Bar:RenderSide(groups, steps, nextIndex, unspent)
 		end
 	end
 
-	local icon, y = 30, -38
+	local icon, y = 30, -55
 	for k = 1, 2 do
 		local slot = self:AcquireSlot(self.sideSlots, s, k)
 		local g = list[k]
@@ -581,23 +654,177 @@ function Bar:HideTreeGlow()
 end
 
 ---------------------------------------------------------------- Menü
+-- Alles Wichtige direkt hier, damit man das Talentfenster nicht verlassen muss: Sequenz wählen und
+-- verwalten, Import, Regel-Prüfung, Anzeige-Optionen.
+local function MenuManager()
+	return Menu and Menu.GetManager and Menu.GetManager()
+end
+
+function Bar:ToggleMenu(owner)
+	local mgr = MenuManager()
+	if mgr and mgr.IsAnyMenuOpen and mgr:IsAnyMenuOpen() and self.menuOwner == owner then
+		mgr:CloseMenus()
+		self.menuOwner = nil
+		return
+	end
+	self:OpenMenu(owner)
+end
+
+function Bar:SelectSequence(spec, index)
+	if ns.cdb.active[spec] == index then return end
+	ns.Recorder:Stop()
+	ns:SetActiveSequence(spec, index)
+	ns.Print(L.SEQ_SWITCHED:format(ns.cdb.sequences[index].name))
+	self:Refresh()
+end
+
+function Bar:NewSequence(spec, copy)
+	ns.Recorder:Stop()
+	local cur = ns:GetSequence(spec)
+	local steps = {}
+	if copy then
+		for i, st in ipairs(cur.steps) do steps[i] = { node = st.node, spell = st.spell } end
+	end
+	local name = copy and L.SEQ_COPY_NAME:format(cur.name) or L.SEQ_DEFAULT:format(#ns:Sequences() + 1)
+	local index = ns:AddSequence(name, steps)
+	ns:SetActiveSequence(spec, index)
+	ns.Print(L.SEQ_CREATED:format(ns.cdb.sequences[index].name))
+	self:Refresh()
+	return index
+end
+
 function Bar:OpenMenu(owner)
-	local spec = ns.Recorder:IsRecording() and ns.Recorder.spec or self:CurrentSpec()
-	local hasSteps = #ns:GetSteps(spec) > 0
+	local spec = self:ShownSpec()
+	local seq, current = ns:GetSequence(spec)
+	local list = ns:Sequences()
+	local hasSteps = #seq.steps > 0
+	self.menuOwner = owner
 	MenuUtil.CreateContextMenu(owner, function(_, root)
 		root:CreateTitle(ns.TITLE)
-		local clear = root:CreateButton(L.MENU_CLEAR, function() StaticPopup_Show("MJTALENTSEQUENCE_CLEAR") end)
+
+		-- Sequenzen dieser Spec-Gruppe
+		root:CreateTitle(spec == 2 and L.SEQ_FOR_SECONDARY or L.SEQ_FOR_PRIMARY)
+		for i, s in ipairs(list) do
+			root:CreateRadio(L.SEQ_ENTRY:format(s.name, #s.steps, ns.MAX_POINTS),
+				function() return ns.cdb.active[spec] == i end,
+				function() Bar:SelectSequence(spec, i) end)
+		end
+		local manage = root:CreateButton(L.MENU_MANAGE)
+		manage:CreateButton(L.MENU_SEQ_NEW, function() Bar:NewSequence(spec, false) end)
+		local copy = manage:CreateButton(L.MENU_SEQ_COPY, function() Bar:NewSequence(spec, true) end)
+		if copy and copy.SetEnabled then copy:SetEnabled(hasSteps) end
+		manage:CreateButton(L.MENU_SEQ_RENAME, function()
+			Bar.pendingIndex = current
+			StaticPopup_Show("MJTALENTSEQUENCE_RENAME", seq.name)
+		end)
+		local clear = manage:CreateButton(L.MENU_CLEAR, function()
+			Bar.pendingIndex = current
+			StaticPopup_Show("MJTALENTSEQUENCE_CLEAR", seq.name)
+		end)
 		if clear and clear.SetEnabled then clear:SetEnabled(hasSteps) end
+		local delete = manage:CreateButton(L.MENU_SEQ_DELETE, function()
+			Bar.pendingIndex = current
+			StaticPopup_Show("MJTALENTSEQUENCE_DELETE", seq.name)
+		end)
+		if delete and delete.SetEnabled then delete:SetEnabled(#list > 1) end
+
+		root:CreateDivider()
 		root:CreateButton(L.MENU_IMPORT, function() ns.ShowImport() end)
+		root:CreateButton(L.MENU_CHECK, function() ns.CheckRules() end)
+
+		root:CreateDivider()
 		root:CreateCheckbox(L.SETTING_MINIMAL,
 			function() return ns.db.minimal end,
 			function() ns.SetOption("minimal", not ns.db.minimal) end)
 		root:CreateCheckbox(L.MENU_TOOLTIPS,
 			function() return ns.db.tooltips end,
 			function() ns.SetOption("tooltips", not ns.db.tooltips) end)
-		root:CreateButton(L.MENU_SETTINGS, function() ns.OpenSettings() end)
 	end)
 end
+
+-- Laufende Aufnahme wird vor jedem Wechsel/Löschen beendet (sie gehört zur bisherigen Sequenz).
+-- Rückfragen zum Verwalten (Index wird beim Öffnen gemerkt, damit ein Wechsel dazwischen nichts verwechselt)
+local function PopupEditBox(popup)
+	return (popup.GetEditBox and popup:GetEditBox()) or popup.editBox or popup.EditBox
+end
+
+local function DoRename(text)
+	local i = Bar.pendingIndex
+	Bar.pendingIndex = nil
+	if i and ns:RenameSequence(i, text) then Bar:Refresh() end
+end
+
+StaticPopupDialogs.MJTALENTSEQUENCE_RENAME = {
+	text = L.SEQ_RENAME_PROMPT,
+	button1 = ACCEPT or OKAY,
+	button2 = CANCEL,
+	hasEditBox = true,
+	maxLetters = ns.MAX_NAME,
+	OnShow = function(self)
+		local eb = PopupEditBox(self)
+		local seq = Bar.pendingIndex and ns.cdb.sequences[Bar.pendingIndex]
+		if eb then
+			eb:SetText(seq and seq.name or "")
+			eb:SetFocus()
+			if eb.HighlightText then eb:HighlightText() end
+		end
+	end,
+	OnAccept = function(self)
+		local eb = PopupEditBox(self)
+		DoRename(eb and eb:GetText() or "")
+	end,
+	EditBoxOnEnterPressed = function(self)
+		local text = self:GetText()
+		self:GetParent():Hide()
+		DoRename(text)
+	end,
+	EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+	OnCancel = function() Bar.pendingIndex = nil end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
+
+StaticPopupDialogs.MJTALENTSEQUENCE_CLEAR = {
+	text = L.CONFIRM_CLEAR,
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function()
+		local seq = Bar.pendingIndex and ns.cdb.sequences[Bar.pendingIndex]
+		Bar.pendingIndex = nil
+		if seq then
+			ns.Recorder:Stop()
+			wipe(seq.steps)
+			Bar:Refresh()
+		end
+	end,
+	OnCancel = function() Bar.pendingIndex = nil end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
+
+StaticPopupDialogs.MJTALENTSEQUENCE_DELETE = {
+	text = L.CONFIRM_DELETE,
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function()
+		local i = Bar.pendingIndex
+		Bar.pendingIndex = nil
+		if i and #ns:Sequences() > 1 then
+			ns.Recorder:Stop()
+			ns:DeleteSequence(i)
+			Bar:Refresh()
+		end
+	end,
+	OnCancel = function() Bar.pendingIndex = nil end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
 
 ---------------------------------------------------------------- Zeichnen
 local function BuildGroups(m, steps, done, nextIndex, bad, unspent)

@@ -80,16 +80,38 @@ allein ist auf CurseForge schon ein Classic-Addon).
 - **Schon gelernt** (Max' Wahl: kleine Markierung): blaues Rang-Abzeichen oben links am Talent während der Aufnahme,
   Tooltip „Schon gelernt: x/y“.
 
+## 1.2.0 – Mehrere Sequenzen, Zahnrad-Menü (Wünsche 08.12.)
+- **Mehrere Sequenzen pro Charakter** („Playground“ zum Testen, Respec-Pläne): `MJTalentSequenceCharDB.sequences =
+  { {name, steps}, … }`, `active[1|2]` = Index je Spec-Gruppe. Bäume gehören zur Klasse, deshalb kann jede Spec jede
+  Sequenz nutzen (auch beide dieselbe). Fehlt die Auswahl einer Spec, wird beim ersten Zugriff eine leere
+  „Primary“/„Secondary“ angelegt (so bleibt das alte Verhalten „jede Spec hat ihre eigene“ der Standard).
+  Namen: max. 40 Zeichen, Steuer-/Farbcodes (`|`) entfernt, doppelte (ohne Groß/Klein) bekommen „ 2“, „ 3“ ….
+  Löschen: nur mit Rückfrage und nie die letzte; Specs, die sie benutzt haben, wechseln auf eine andere (nicht auf
+  die der anderen Spec). Wechsel/Löschen beendet eine laufende Aufnahme.
+- **Umstellung** beim Laden: `specs[1|2].steps` (1.0/1.1) → Sequenzen „Primary“/„Secondary“, `specs` wird entfernt,
+  `version = 2`. Die MJTalentPath-Übernahme läuft über denselben Weg.
+- **Zahnrad-Knopf** (`QuestLog-icon-setting`, bronze getönt) als schmaler Balken über dem Aufnahme-Knopf, in der
+  Leiste und in der Seitenleiste. Klick öffnet/schließt das Menü (`HandlesGlobalMouseEvent`, sonst schließt Blizzards
+  Menü beim Mausdruck und der Klick öffnet es gleich wieder). Shift-Klick = Tooltips.
+- **Aufnahme-Knopf nur noch Linksklick.** Fehler (Max 08.12.): Rechtsklick fürs Menü hat manchmal die Rückfrage
+  „vollständig – bearbeiten/neu aufnehmen?“ ausgelöst, also `Rec:Start`. Ursache nicht sicher reproduziert;
+  vermutlich der Klick zum Schließen des Menüs, der auf dem Aufnahme-Knopf landete. Getrennte Knöpfe lösen das.
+- **Menü statt Blizzard-Einstellungen** (das Einstellungsfenster schließt das Talentfenster): Sequenzen (Auswahl),
+  „Sequenz verwalten“ (neu, kopieren, umbenennen, leeren, löschen), Wowhead-Import, Regel-Prüfung, Minimal Footprint,
+  Tooltips. Die Blizzard-Seite bleibt für `/mjts` und das AddOn-Menü.
+- Wowhead-Import in eine nicht leere Sequenz: *Ersetzen* oder *Neue Sequenz* („Wowhead“).
+
 ## SavedVariables
 - `MJTalentSequenceDB` (Account): `tooltips`, `minimal`, `version`, `legacyImported`.
-- `MJTalentSequenceCharDB` (Charakter): `specs[1|2].steps = { {node, spell}, … }`, `version`, `legacyImported`.
+- `MJTalentSequenceCharDB` (Charakter, `version = 2`): `sequences = { {name, steps = { {node, spell}, … }}, … }`,
+  `active[1|2]` (Index), `legacyImported`. Bis 1.1 (`version = 1`): `specs[1|2].steps`.
 - Übernahme aus MJTalentPath: `## OptionalDeps: MJTalentPath`; solange der alte Ordner (als Stub nur mit den
   SavedVariables) installiert ist, werden dessen Daten beim ersten Login je Charakter einmal übernommen.
 
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (150 Prüfungen, inkl. Locales-Vollständigkeit).
+  (190 Prüfungen, inkl. Locales-Vollständigkeit).
 - Ingame (BugSack offen):
   1. Login mit Stub → Chat-Hinweis „übernommen“, Leiste zeigt alte Reihenfolge.
   2. Neue Aufnahme auf einem Charakter mit schon vergebenen Punkten (Schwellen dürfen erst mit aufgenommenen Punkten
@@ -98,6 +120,9 @@ allein ist auf CurseForge schon ein Classic-Addon).
   3. `/mjts check` auf mehreren Klassen → „Rules match the game“.
   4. Level-up mit freiem Punkt → nächstes Talent leuchtet; Punkt verteilen (ohne Übernehmen) → Haken.
   5. Secondary-Tab, Minimal Footprint, Einstellungsseite, AddOn-Menü, Kampf während Aufnahme.
+  6. (1.2.0) Nach `/reload`: alte Reihenfolge heißt „Primary“. Zahnrad öffnet/schließt das Menü (auch in der
+     Seitenleiste); neue Sequenz, aufnehmen, zurückwechseln, kopieren, umbenennen (Umlaute), löschen; Secondary auf
+     dieselbe Sequenz stellen; Rechtsklick auf den Aufnahme-Knopf tut nichts; Optik des Zahnrad-Balkens.
 
 ## Stand
 - 1.0.0 (06.12.2026): Review + Umbenennung, Ingame getestet (Schwellen, Kompakt-Modus), Smoke-Test grün.
@@ -107,6 +132,8 @@ allein ist auf CurseForge schon ein Classic-Addon).
 - 1.1.0 (07.12.2026): Wowhead-Import, Einfügemarke, Abzeichen „schon gelernt“. Smoke-Test grün (150 Prüfungen),
   bei Max eingespielt, **Ingame-Test und Tag `v1.1.0` stehen aus**.
 - Ab 08.12.2026 Weiterentwicklung in Claude-Code-Sessions direkt in diesem Repo (Regeln: `CLAUDE.md`).
+- 1.2.0 (08.12.2026, Branch `claude/project-thread-idquul`): mehrere Sequenzen, Zahnrad-Menü, Rechtsklick-Fehler.
+  Smoke-Test grün (190 Prüfungen), **Ingame-Test steht aus**.
 
 ## Offen
 1. Ingame-Test 1.1.0 (Import mit echtem Link, Einfügemarke, Abzeichen), danach Tag `v1.1.0`.
@@ -115,3 +142,4 @@ allein ist auf CurseForge schon ein Classic-Addon).
 3. Icy-Veins-Import – braucht einen Beispiel-Link aus deren Forever-Rechner (mit Reihenfolge).
 4. Rahmen der Leiste passt noch nicht ganz zum Fenster-Rahmen.
 5. Idee: Export/Import als Text, um Reihenfolgen zu teilen.
+6. Ingame-Test 1.2.0 (Testplan Punkt 6), danach nach `main` und Tag.

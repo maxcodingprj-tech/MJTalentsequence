@@ -78,7 +78,7 @@ ATLAS = {
 	["talents-node-square-green"] = { width = 44, height = 44 }, ["talents-node-square-ghost"] = { width = 44, height = 44 },
 	["talents-node-square-red"] = { width = 44, height = 44 }, ["talents-node-square-locked"] = { width = 44, height = 44 },
 	["talents-node-square-greenglow"] = { width = 60, height = 60 },
-	["Talents-Checkmark-c60"] = { width = 20, height = 15 }, ["UI-Frame-Metal-CornerBottomLeft"] = { width = 40, height = 40 }, ["_UI-Frame-Metal-EdgeBottom"] = { width = 32, height = 12 }, ["!UI-Frame-Metal-EdgeLeft"] = { width = 9, height = 64 },
+	["Talents-Checkmark-c60"] = { width = 20, height = 15 }, ["QuestLog-icon-setting"] = { width = 15, height = 16 }, ["UI-Frame-Metal-CornerBottomLeft"] = { width = 40, height = 40 }, ["_UI-Frame-Metal-EdgeBottom"] = { width = 32, height = 12 }, ["!UI-Frame-Metal-EdgeLeft"] = { width = 9, height = 64 },
 }
 C_Texture = { GetAtlasInfo = function(a) return ATLAS[a] end }
 
@@ -97,10 +97,21 @@ function PlaySound() end
 YES, NO = "Yes", "No"
 StaticPopupDialogs = {}
 POPUP = nil
-function StaticPopup_Show(w) assert(StaticPopupDialogs[w], "unknown popup " .. tostring(w)); POPUP = w end
-function AcceptPopup() local w = POPUP; POPUP = nil; StaticPopupDialogs[w].OnAccept() end
-function AltPopup() local w = POPUP; POPUP = nil; StaticPopupDialogs[w].OnAlt() end
-CANCEL = "Cancel"
+-- Wie StaticPopup_Show: text_arg1 wird mit string.format in den Text eingesetzt
+function StaticPopup_Show(w, arg1)
+	local d = StaticPopupDialogs[w]
+	assert(d, "unknown popup " .. tostring(w))
+	POPUP, POPUP_TEXT = w, d.text:format(arg1)
+	local box = New("EditBox")
+	POPUP_FRAME = New("Frame")
+	function POPUP_FRAME:GetEditBox() return box end
+	if d.OnShow then d.OnShow(POPUP_FRAME) end
+end
+-- text: Eingabe ins Textfeld (nur bei hasEditBox)
+function AcceptPopup(text) local w = POPUP; POPUP = nil; if text then POPUP_FRAME:GetEditBox():SetText(text) end; StaticPopupDialogs[w].OnAccept(POPUP_FRAME) end
+function AltPopup() local w = POPUP; POPUP = nil; StaticPopupDialogs[w].OnAlt(POPUP_FRAME) end
+function CancelPopup() local w = POPUP; POPUP = nil; if StaticPopupDialogs[w].OnCancel then StaticPopupDialogs[w].OnCancel(POPUP_FRAME) end end
+CANCEL, ACCEPT, OKAY = "Cancel", "Accept", "Okay"
 function UnitClass() return "Rogue", "ROGUE" end
 GameTooltip = setmetatable({}, { __index = function() return function() end end })
 function GameTooltip_Hide() end
@@ -109,16 +120,30 @@ function InCombatLockdown() return COMBAT end
 SHIFT = false
 function IsShiftKeyDown() return SHIFT end
 function IsAltKeyDown() return false end
+-- Wie Blizzard_Menu: jedes Element kann selbst wieder Einträge bekommen (Untermenü). MENU[text] = Element,
+-- MENU_ORDER = Texte in Reihenfolge (Titel als "#Titel", Trennlinie als "--")
 MenuUtil = { CreateContextMenu = function(owner, gen)
-	MENU = {}
-	local function elem(t) local e = { text = t, enabled = true }; function e:SetEnabled(v) self.enabled = v end; MENU[t] = e; return e end
-	local root = {
-		CreateTitle = function() end,
+	MENU, MENU_ORDER = {}, {}
+	local compositor
+	local function elem(t)
+		local e = setmetatable({ text = t, enabled = true }, { __index = compositor })
+		function e:SetEnabled(v) self.enabled = v end
+		MENU[t] = e
+		MENU_ORDER[#MENU_ORDER + 1] = t
+		return e
+	end
+	compositor = {
+		CreateTitle = function(_, t) MENU_ORDER[#MENU_ORDER + 1] = "#" .. t end,
+		CreateDivider = function() MENU_ORDER[#MENU_ORDER + 1] = "--" end,
 		CreateButton = function(_, t, fn) local e = elem(t); e.fn = fn; return e end,
 		CreateCheckbox = function(_, t, get, set) local e = elem(t); e.get, e.set = get, set; return e end,
+		CreateRadio = function(_, t, get, set) local e = elem(t); e.get, e.set = get, set; e.radio = true; return e end,
 	}
-	gen(owner, root)
+	MENU_OPEN = true
+	gen(owner, setmetatable({}, { __index = compositor }))
+	return {}
 end }
+Menu = { GetManager = function() return { IsAnyMenuOpen = function() return MENU_OPEN end, CloseMenus = function() MENU_OPEN = false end } end }
 EventUtil = { ContinueOnAddOnLoaded = function(name, fn) PENDING_ADDON = fn end }
 PLAYERSPELLS_LOADED = false
 C_AddOns = { IsAddOnLoaded = function(n) return n == "Blizzard_PlayerSpells" and PLAYERSPELLS_LOADED end }

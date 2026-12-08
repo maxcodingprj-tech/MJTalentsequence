@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Einstellungen (Optionen > AddOns > MJ Talent Sequence). Alle Wege (Seite, Rechtsklick-Menü,
+-- Einstellungen (Optionen > AddOns > MJ Talent Sequence). Alle Wege (Seite, Zahnrad-Menü,
 -- Shift-Klick) laufen über ns.SetOption, damit die Einstellungsseite immer den echten Wert zeigt.
 local settings = {}
 
@@ -70,11 +70,16 @@ local function PopupEditBox(popup)
 	return (popup.GetEditBox and popup:GetEditBox()) or popup.editBox or popup.EditBox
 end
 
-local function ApplyImport(steps, spec)
+-- asNew: als eigene Sequenz anlegen und aktivieren, statt die aktive zu ersetzen
+local function ApplyImport(steps, spec, asNew)
+	if asNew then
+		ns:SetActiveSequence(spec, ns:AddSequence(L.SEQ_IMPORT_NAME, {}))
+	end
 	local target = ns:GetSteps(spec)
 	wipe(target)
 	for i, st in ipairs(steps) do target[i] = st end
 	ns.Print(L.IMPORTED:format(#steps, ns.MAX_POINTS))
+	if asNew then ns.Print(L.SEQ_CREATED:format(ns:GetSequence(spec).name)) end
 	if ns.bar then ns.bar:Refresh() end
 end
 
@@ -107,7 +112,7 @@ function ns.DoImport(text)
 	end
 	if #ns:GetSteps(spec) > 0 then
 		pendingImport = { steps = steps, spec = spec }
-		StaticPopup_Show("MJTALENTSEQUENCE_IMPORT_REPLACE")
+		StaticPopup_Show("MJTALENTSEQUENCE_IMPORT_REPLACE", ns:GetSequence(spec).name)
 	else
 		ApplyImport(steps, spec)
 	end
@@ -150,10 +155,15 @@ StaticPopupDialogs.MJTALENTSEQUENCE_IMPORT = {
 
 StaticPopupDialogs.MJTALENTSEQUENCE_IMPORT_REPLACE = {
 	text = L.CONFIRM_IMPORT_REPLACE,
-	button1 = YES,
-	button2 = NO,
+	button1 = L.BUTTON_REPLACE,
+	button2 = CANCEL,
+	button3 = L.BUTTON_IMPORT_NEW,
 	OnAccept = function()
 		if pendingImport then ApplyImport(pendingImport.steps, pendingImport.spec) end
+		pendingImport = nil
+	end,
+	OnAlt = function()
+		if pendingImport then ApplyImport(pendingImport.steps, pendingImport.spec, true) end
 		pendingImport = nil
 	end,
 	OnCancel = function() pendingImport = nil end,

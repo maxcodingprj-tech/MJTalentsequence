@@ -1,5 +1,16 @@
 # MJ Talent Sequence
 
+## 1.2.0 (unreleased)
+
+- **Multiple sequences:** keep as many talent sequences per character as you like (levelling, respec plans,
+  experiments). Primary and secondary spec each pick one, or share the same. Create, copy, rename, clear and
+  delete them from the menu. Your existing sequences become "Primary" and "Secondary".
+- **New menu button:** a small cog above the record button opens the menu. Everything is in there – sequences,
+  Wowhead import, rule check, Minimal Footprint, tooltips – so you never have to leave the talent window
+  (Blizzard's settings window closes it).
+- Right-clicking the record button no longer opens the menu; it sometimes ended up asking to record instead.
+- Wowhead import into a sequence that already has talents now offers *Replace* or *New sequence*.
+
 ## 1.1.0 (07.12.2026)
 
 - **Import from Wowhead:** paste a link from the Wowhead WoW Forever talent calculator (with the "Talent Order"
