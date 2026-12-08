@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: MJ Talent Sequence
-## Notes: Record your talent order right in the talent window and follow it while levelling.
-## Notes-deDE: Talent-Reihenfolge direkt im Talentfenster aufnehmen und beim Leveln abarbeiten.
+## Notes: Record, preview and follow your talent order right in the talent window. Import from Wowhead or Icy Veins.
+## Notes-deDE: Talent-Reihenfolge direkt im Talentfenster aufnehmen, ansehen und beim Leveln abarbeiten. Import aus Wowhead oder Icy Veins.
 ## Author: Max
 ## Version: @project-version@
 ## Category: Class

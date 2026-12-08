@@ -202,15 +202,16 @@ allein ist auf CurseForge schon ein Classic-Addon).
 - Ab 08.12.2026 Weiterentwicklung in Claude-Code-Sessions direkt in diesem Repo (Regeln: `CLAUDE.md`).
 - 1.2.0 (08.12.2026, Branch `claude/project-thread-idquul`): mehrere Sequenzen, Zahnrad-Menü, Rechtsklick-Fehler.
   Abgleich mit der Skillung (Anpassen + Option), Wowhead ohne Reihenfolge, Icy-Veins-Import (neue Datei in der TOC →
-  Neustart nötig), Vorschau im Baum, UX-Prüfung und Code-Review umgesetzt. Smoke-Test grün (316 Prüfungen). Ingame-Test 08.12. größtenteils bestanden, Nachtest (Testplan Abschnitt 8)
-  **steht aus**; Dual Spec offen (bei Max noch nicht freigeschaltet).
+  Neustart nötig), Vorschau im Baum, UX-Prüfung und Code-Review umgesetzt. Smoke-Test grün (317 Prüfungen). Ingame-Test und Nachtest von Max bestanden (08.12.); nicht testbar: Dual Spec
+  (bei Max noch nicht freigeschaltet), Fenster skalieren. **Veröffentlicht am 08.12.2026: nach `main`, Tag `v1.2.0`**
+  (enthält auch 1.1.0, das nie einzeln getaggt wurde).
 
 ## Offen
-1. Ingame-Test 1.1.0 (Import mit echtem Link, Einfügemarke, Abzeichen), danach Tag `v1.1.0`.
+1. ~~Ingame-Test 1.1.0~~ – mit 1.2.0 getestet und veröffentlicht.
 2. Wowhead-Import an mehreren Klassen im Spiel prüfen (Zuordnung Wowhead-Index → Talent über Reihe/Spalte;
    Alphabet über 20 Talente pro Baum hinaus nur geraten: `x`, `y`).
 3. ~~Icy-Veins-Import~~ – erledigt in 1.2.0, im Spiel bestätigt (08.12.).
 4. Rahmen der Leiste passt noch nicht ganz zum Fenster-Rahmen.
 5. Idee: Export/Import als Text, um Reihenfolgen zu teilen.
-6. Ingame-Test 1.2.0 (`docs/testplan.html`), danach Release: Branch nach `main` mergen, Tag `v1.2.0` (1.1.0 wurde nie
-   getaggt – sein Inhalt geht mit 1.2.0 raus), Screenshots aus dem Testplan auf CurseForge hochladen.
+6. ~~Release 1.2.0~~ – erledigt 08.12.2026. Offen: Screenshots und Beschreibung auf der CurseForge-Seite
+   aktualisieren (Max), Dual Spec im Spiel prüfen, sobald freigeschaltet.

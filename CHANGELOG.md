@@ -1,11 +1,11 @@
 # MJ Talent Sequence
 
-## 1.2.0 (unreleased)
+## 1.2.0 (08.12.2026)
 
 ### New
 - **Multiple sequences:** keep as many talent sequences per character as you like (levelling, respec plans,
   experiments). Primary and secondary spec each pick one, or share the same. Create, copy, rename, clear and
-  delete them under *Manage sequences* in the menu. Your existing sequences become "Primary" and "Secondary".
+  delete them in the cog menu (hover a sequence for its options). Your existing sequences become "Primary" and "Secondary".
 - **Preview a sequence in the tree:** *Preview sequence in the tree* (menu) shows the planned tree: planned
   talents with their target rank and the levels they are learned at, everything else greyed out. Click an icon in
   the bar to see the tree up to that level. Nothing can be changed during the preview; Esc ends it.
@@ -50,7 +50,7 @@
 - Picking a sequence in the menu now closes it, instead of leaving the old selection checked until reopened.
 - Bar hints never wrap onto a second line; in narrow windows the short form is shown.
 
-## 1.1.0 (07.12.2026)
+## 1.1.0 (07.12.2026 – not released separately, included in 1.2.0)
 
 - **Import from Wowhead:** paste a link from the Wowhead WoW Forever talent calculator (with the "Talent Order"
   panel open) via the menu or `/mjts import`. The order is mapped onto your in-game talent tree and checked
