@@ -34,6 +34,10 @@ function Obj:IsVisible() return self._shown and ParentsShown(self) end
 function Obj:SetParent(p) self._parent = p end
 function Obj:GetParent() return self._parent end
 function Obj:SetText(t) self._text = t end
+-- Textbreite grob wie SystemFont klein: 5 px je Zeichen (UTF-8-Folgebytes zählen nicht)
+function Obj:GetUnboundedStringWidth() local t = self._text or ""; return #t:gsub("[\128-\191]", "") * 5 end
+function Obj:GetStringWidth() local w = self:GetUnboundedStringWidth(); if self._w and self._w > 0 then return math.min(w, self._w) end return w end
+function Obj:SetIgnoreParentAlpha(v) self._ignoreParentAlpha = v end
 function Obj:GetText() return self._text end
 function Obj:SetWidth(w) self._w = w end
 function Obj:GetWidth() return self._w end
@@ -93,7 +97,8 @@ function hooksecurefunc(t, name, fn) local orig = t[name]; t[name] = function(..
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) log("CHAT", m) end }
 UIErrorsFrame = { AddMessage = function(_, m) log("ERR", m) end }
 SOUNDKIT = { UI_CLASS_TALENT_NODE_SPEND = 1, UI_CLASS_TALENT_NODE_REFUND = 2, IG_MAINMENU_OPTION_CHECKBOX_ON = 3, IG_MAINMENU_OPTION_CHECKBOX_OFF = 4 }
-function PlaySound() end
+SOUNDS = {}
+function PlaySound(id) SOUNDS[#SOUNDS + 1] = id end
 YES, NO = "Yes", "No"
 StaticPopupDialogs = {}
 POPUP = nil
@@ -171,8 +176,10 @@ function IsAltKeyDown() return false end
 MenuUtil = { CreateContextMenu = function(owner, gen)
 	MENU, MENU_ORDER = {}, {}
 	local compositor
-	local function elem(t)
-		local e = setmetatable({ text = t, enabled = true }, { __index = compositor })
+	-- parent: Element, an dem das neue hängt (Untermenü) – dort zusätzlich unter children[text]
+	local function elem(parent, t)
+		local e = setmetatable({ text = t, enabled = true, children = {} }, { __index = compositor })
+		if parent and parent.children then parent.children[t] = e end
 		function e:SetEnabled(v) self.enabled = v end
 		function e:SetTooltip(fn) self.tooltipFn = fn end
 		function e:TooltipText() if not self.tooltipFn then return nil end TOOLTIP_LINES = {}; self.tooltipFn(GameTooltip, self); return table.concat(TOOLTIP_LINES, "\n") end
@@ -183,9 +190,9 @@ MenuUtil = { CreateContextMenu = function(owner, gen)
 	compositor = {
 		CreateTitle = function(_, t) MENU_ORDER[#MENU_ORDER + 1] = "#" .. t end,
 		CreateDivider = function() MENU_ORDER[#MENU_ORDER + 1] = "--" end,
-		CreateButton = function(_, t, fn) local e = elem(t); e.fn = fn; return e end,
-		CreateCheckbox = function(_, t, get, set) local e = elem(t); e.get, e.set = get, set; return e end,
-		CreateRadio = function(_, t, get, set) local e = elem(t); e.get, e.set = get, set; e.radio = true; return e end,
+		CreateButton = function(self, t, fn) local e = elem(self, t); e.fn = fn; return e end,
+		CreateCheckbox = function(self, t, get, set) local e = elem(self, t); e.get, e.set = get, set; return e end,
+		CreateRadio = function(self, t, get, set) local e = elem(self, t); e.get, e.set = get, set; e.radio = true; return e end,
 	}
 	MENU_OPEN, MENU_OWNER = true, owner
 	gen(owner, setmetatable({}, { __index = compositor }))

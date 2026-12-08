@@ -28,6 +28,12 @@
   after source and main tree (e.g. `WH-Combat`, `ICV-Assassination`) and you can type your own name right away.
 
 ### Improved
+- Hover a sequence in the menu to copy, rename, clear or delete it – no need to switch to it first.
+- The import dialog explains where to get the links (Wowhead: *Share › Copy Link*; Icy Veins: the address of
+  the build in the calculator).
+- Fewer pop-ups and sounds: after an import there is no extra *Adjust?* question (the warning icon shows a
+  mismatch), and each action plays at most one sound. The adjust question's third button is now *Keep as is*.
+- Cog and record button are the same size in the full bar.
 - Clearer labels everywhere: menu entries name the sequence they act on (*Clear "Primary"…*), greyed-out entries
   explain why, confirmation buttons say what they do (*Erase and record new*, *Replace*, *Adjust this one*).
 - The record button tooltip tells you what a click does right now (record, continue at n/51, edit, finish).
@@ -40,6 +46,8 @@
 - Confirmations that stay open while you switch sequences now always act on the sequence named in them.
 - Importing while recording ends the recording first.
 - Inspecting another player ends a running preview or recording.
+- Locked talents no longer shine through the recording / preview overlay.
+- Bar hints never wrap onto a second line; in narrow windows the short form is shown.
 
 ## 1.1.0 (07.12.2026)
 

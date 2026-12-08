@@ -9,7 +9,7 @@ ns.Bar = Bar
 local BAR_HEIGHT = 64
 local TRACK_LEFT = 50
 local REC_WIDTH = 30
-local COG_HEIGHT = 18
+local COG_HEIGHT = 30   -- volle Leiste: Zahnrad und Aufnahme-Knopf je etwa halbe Höhe
 local SIDE_WIDTH = 58
 local BRONZE = { 0.62, 0.46, 0.27 }
 local BRONZE_DARK = { 0.24, 0.17, 0.09 }
@@ -228,7 +228,7 @@ end
 -- Kleiner Knopf mit Zahnrad über dem Aufnahme-Knopf: öffnet das Menü mit allen Einstellungen
 -- (Blizzards Einstellungsfenster würde das Talentfenster schließen). Nochmal klicken schließt es.
 local COG_ATLAS = "QuestLog-icon-setting"
-function Bar:CreateSettingsButton(parent, anchor)
+function Bar:CreateSettingsButton(parent, anchor, iconSize)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetFrameLevel(parent:GetFrameLevel() + 2)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -237,7 +237,7 @@ function Bar:CreateSettingsButton(parent, anchor)
 	b.Bg:SetColorTexture(0.08, 0.06, 0.05, 0.9)
 	b.Icon = b:CreateTexture(nil, "ARTWORK")
 	b.Icon:SetAtlas(COG_ATLAS)
-	b.Icon:SetSize(13, 13)
+	b.Icon:SetSize(iconSize or 13, iconSize or 13)
 	b.Icon:SetPoint("CENTER", -1, 0)
 	b.Icon:SetVertexColor(BRONZE[1] + 0.25, BRONZE[2] + 0.25, BRONZE[3] + 0.2)
 	b.Hover = b:CreateTexture(nil, "HIGHLIGHT")
@@ -306,9 +306,9 @@ function Bar:Create(tf)
 	-- Forever-Metallrahmen; oben offen, damit die Leiste unter dem Fensterrand „herauswächst“
 	DecoratePanel(f, { "TopLeftCorner", "TopRightCorner", "TopEdge" })
 
-	-- Senkrechter Streifen, der den linken Rahmen verbreitert: oben ein schmaler Zahnrad-Balken (Menü),
-	-- darunter der Aufnahme-Knopf
-	local cog = self:CreateSettingsButton(f, "ANCHOR_LEFT")
+	-- Senkrechter Streifen, der den linken Rahmen verbreitert: oben das Zahnrad (Menü), darunter der
+	-- Aufnahme-Knopf, beide gleich groß, dazwischen eine Trennlinie
+	local cog = self:CreateSettingsButton(f, "ANCHOR_LEFT", 16)
 	f.SettingsButton = cog
 	cog:SetPoint("TOPLEFT", 4, 0)
 	cog:SetSize(REC_WIDTH, COG_HEIGHT)
@@ -729,14 +729,15 @@ function Bar:SelectSequence(spec, index)
 	self:OfferAdjust()
 end
 
-function Bar:NewSequence(spec, copy)
+-- copyFrom: Sequenz (Tabelle), deren Schritte übernommen werden; nil = leer
+function Bar:NewSequence(spec, copyFrom)
 	ns.Recorder:Stop()
-	local cur = ns:PeekSequence(spec)
+	local cur = copyFrom and ns:IndexOfSequence(copyFrom) and copyFrom
 	local steps = {}
-	if copy and cur then
+	if cur then
 		for i, st in ipairs(cur.steps) do steps[i] = { node = st.node, spell = st.spell } end
 	end
-	local name = (copy and cur) and L.SEQ_COPY_NAME:format(cur.name) or L.SEQ_DEFAULT:format(#ns:Sequences() + 1)
+	local name = cur and L.SEQ_COPY_NAME:format(cur.name) or L.SEQ_DEFAULT:format(#ns:Sequences() + 1)
 	local index = ns:AddSequence(name, steps)
 	ns:SetActiveSequence(spec, index)
 	ns.Print(L.SEQ_CREATED:format(ns.cdb.sequences[index].name))
@@ -767,31 +768,28 @@ function Bar:OpenMenu(owner)
 	MenuUtil.CreateContextMenu(self.tf, function(_, root)
 		root:CreateTitle(ns.TITLE)
 
-		-- Aktive Sequenz dieser Spec-Gruppe
+		-- Aktive Sequenz dieser Spec-Gruppe. Jede Sequenz hat ihr eigenes Untermenü (Maus drüber) zum Verwalten,
+		-- so muss man sie dafür nicht erst auswählen; Klick wählt sie aus.
 		root:CreateTitle(spec == 2 and L.SEQ_FOR_SECONDARY or L.SEQ_FOR_PRIMARY)
 		for i, q in ipairs(list) do
 			local text = L.SEQ_ENTRY:format(q.name, #q.steps, ns.MAX_POINTS)
 			if other == i then text = text .. "  " .. (spec == 2 and L.SEQ_ALSO_PRIMARY or L.SEQ_ALSO_SECONDARY) end
-			root:CreateRadio(text,
+			local radio = root:CreateRadio(text,
 				function() return ns.cdb.active[spec] == i end,
 				function() Bar:SelectSequence(spec, i) end)
+			Enable(radio:CreateButton(L.MENU_SEQ_COPY, function() Bar:NewSequence(spec, q) end),
+				#q.steps > 0, L.MENU_DISABLED_EMPTY)
+			radio:CreateButton(L.MENU_SEQ_RENAME, function()
+				StaticPopup_Show("MJTALENTSEQUENCE_RENAME", q.name, nil, { seq = q })
+			end)
+			Enable(radio:CreateButton(L.MENU_CLEAR, function()
+				StaticPopup_Show("MJTALENTSEQUENCE_CLEAR", q.name, nil, { seq = q })
+			end), #q.steps > 0, L.MENU_DISABLED_EMPTY)
+			Enable(radio:CreateButton(L.MENU_SEQ_DELETE, function()
+				StaticPopup_Show("MJTALENTSEQUENCE_DELETE", q.name, nil, { seq = q })
+			end), #list > 1, L.MENU_DISABLED_LAST)
 		end
-
-		local manage = root:CreateButton(L.MENU_MANAGE)
-		manage:CreateButton(L.MENU_SEQ_NEW, function() Bar:NewSequence(spec, false) end)
-		local name = seq and seq.name or ns:SequenceName(spec)
-		Enable(manage:CreateButton(L.MENU_SEQ_COPY:format(name), function() Bar:NewSequence(spec, true) end),
-			hasSteps, L.MENU_DISABLED_EMPTY)
-		manage:CreateDivider()
-		Enable(manage:CreateButton(L.MENU_SEQ_RENAME:format(name), function()
-			StaticPopup_Show("MJTALENTSEQUENCE_RENAME", seq.name, nil, { seq = seq })
-		end), seq ~= nil, L.MENU_DISABLED_EMPTY)
-		Enable(manage:CreateButton(L.MENU_CLEAR:format(name), function()
-			StaticPopup_Show("MJTALENTSEQUENCE_CLEAR", seq.name, nil, { seq = seq })
-		end), hasSteps, L.MENU_DISABLED_EMPTY)
-		Enable(manage:CreateButton(L.MENU_SEQ_DELETE:format(name), function()
-			StaticPopup_Show("MJTALENTSEQUENCE_DELETE", seq.name, nil, { seq = seq })
-		end), seq ~= nil and #list > 1, L.MENU_DISABLED_LAST)
+		root:CreateButton(L.MENU_SEQ_NEW, function() Bar:NewSequence(spec) end)
 
 		root:CreateDivider()
 		Enable(root:CreateCheckbox(L.MENU_PREVIEW,
@@ -927,7 +925,7 @@ end
 StaticPopupDialogs.MJTALENTSEQUENCE_ADJUST = {
 	text = "%s",
 	button1 = L.BUTTON_ADJUST,
-	button2 = CANCEL,
+	button2 = L.BUTTON_KEEP,
 	button3 = L.BUTTON_ADJUST_COPY,
 	OnAccept = function(_, data) Bar:ApplyAdjust(data, false) end,
 	OnAlt = function(_, data) Bar:ApplyAdjust(data, true) end,
@@ -972,10 +970,6 @@ StaticPopupDialogs.MJTALENTSEQUENCE_RENAME = {
 		DoRename(data, text)
 	end,
 	EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
-	-- Nach einem Import erst den Namen, dann (bei Abweichung) die Anpassen-Frage
-	OnHide = function(_, data)
-		if data and data.offerAdjust and ns.bar then C_Timer.After(0, function() ns.bar:OfferAdjust() end) end
-	end,
 	timeout = 0,
 	whileDead = true,
 	hideOnEscape = true,
@@ -1051,6 +1045,19 @@ local function BuildGroups(m, steps, done, nextIndex, bad, unspent)
 		i = j + 1
 	end
 	return groups
+end
+
+-- Hinweis in einer Zeile: lang, wenn er passt, sonst die Kurzform, sonst nichts (nie umbrechen)
+local function FitText(fs, width, long, short)
+	width = math.max(width, 1)
+	fs:SetWidth(width)
+	fs:SetWordWrap(false)
+	for _, text in ipairs({ long, short }) do
+		fs:SetText(text)
+		if fs:GetUnboundedStringWidth() <= width then return text end
+	end
+	fs:SetText("")
+	return ""
 end
 
 function Bar:RefreshInternal()
@@ -1198,8 +1205,8 @@ function Bar:RenderFull(groups, steps, recording, unspent)
 		p.Hint:SetWidth(math.max(hintWidth, 1))
 		local hint = L.HINT_RECORDING
 		if cursor then hint = L.HINT_INSERT:format(ns.LevelForStep(cursor)) end
-		if hintWidth <= 160 then hint = hintWidth > 50 and L.HINT_RECORDING_SHORT or "" end
-		p.Hint:SetText(#steps == 0 and L.EMPTY_RECORDING or hint)
+		if #steps == 0 then hint = L.EMPTY_RECORDING end
+		FitText(p.Hint, hintWidth, hint, L.HINT_RECORDING_SHORT)
 		p:Show()
 		p.Anim:Play()
 	else
@@ -1214,8 +1221,7 @@ function Bar:RenderFull(groups, steps, recording, unspent)
 		local width = trackWidth - x
 		mh:ClearAllPoints()
 		mh:SetPoint("LEFT", f.Track, "TOPLEFT", x, -icon / 2)
-		mh:SetWidth(math.max(width, 1))
-		mh:SetText(width > 200 and L.HINT_PREVIEW or (width > 50 and L.HINT_PREVIEW_SHORT or ""))
+		FitText(mh, width, L.HINT_PREVIEW, L.HINT_PREVIEW_SHORT)
 		mh:Show()
 	else
 		mh:Hide()

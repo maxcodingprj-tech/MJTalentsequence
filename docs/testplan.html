@@ -47,6 +47,8 @@
 	.tag.new { background: #3b5323; color: #cfe8b0; }
 	.tag.shot { background: #1f3a57; color: #b9d6f5; }
 	.tag.reg { background: #3a2d1e; color: #d9c49b; }
+	.tag.na { background: #444; color: #ccc; margin-left: 6px; }
+	.tag.date { background: #24381f; color: #a9d59a; margin-left: 6px; }
 	textarea { width: 100%; min-height: 54px; margin-top: 8px; background: #120e09; color: var(--text); border: 1px solid var(--border);
 		border-radius: 4px; padding: 6px 8px; font: inherit; font-size: 13px; resize: vertical; }
 	code, kbd { background: #120e09; border: 1px solid #3a2d1e; border-radius: 3px; padding: 0 4px; font-size: 13px; }
@@ -153,7 +155,20 @@ const PLAN = [
 		["l-slash", "reg", "<code>/mjts</code>, <code>/mjts check</code>, AddOn-Menü an der Minimap.", "Einstellungsseite mit 3 Optionen, synchron zum Zahnrad-Menü."],
 		["l-de-en", "reg", "Texte grob gegenlesen (Deutsch; wer kann, kurz auf Englisch).", "Keine abgeschnittenen Texte, keine Platzhalter wie %s."],
 	]},
-	{ id: "shots", title: "8 · Screenshots für CurseForge", items: [
+	{ id: "retest", title: "8 · Nachtest nach deiner Rückmeldung (08.12.)", items: [
+		["r-pull", "reg", "Neuen Stand geholt; diesmal reicht <code>/reload</code>.", ""],
+		["r-peek", "new", "Vorschau und Aufnahme: gesperrte und ausgegraute Talente ansehen (unten im Baum).", "Nichts scheint mehr durch – die Talente sind klar grau, kein zweites Bild dahinter."],
+		["r-strip", "new", "Volle Leiste (Kompakt aus): linke Spalte ansehen.", "Zahnrad oben und Aufnahme-Knopf unten etwa gleich groß, mittig, mit Trennlinie dazwischen."],
+		["r-hint", "new", "Vorschau mit langer Sequenz (fast 51 Punkte), Hinweis rechts in der Leiste.", "Immer einzeilig: ganzer Hinweis, sonst nur „Esc: Vorschau beenden“, sonst gar nichts."],
+		["r-keep", "new", "Warnsymbol anklicken.", "Knöpfe „Diese anpassen“ / „So lassen“ / „Kopie anpassen“; „So lassen“ ändert nichts, Warnsymbol bleibt."],
+		["r-import", "new", "Mit vergebenen Punkten eine abweichende Sequenz importieren (neu und ersetzen).", "Nur die Namensfrage (bei neu), danach keine Anpassen-Rückfrage mehr – das Warnsymbol zeigt die Abweichung."],
+		["r-sound", "new", "Auf die Töne achten: Aufnahme-Knopf, Esc, Vorschau über das Menü, volle Sequenz → Bearbeiten, Import.", "Nie doppelt; pro Aktion höchstens ein Ton."],
+		["r-sub", "new", "Menü: mit der Maus über eine <i>nicht</i> aktive Sequenz fahren.", "Untermenü mit „Kopieren“, „Umbenennen …“, „Leeren …“, „Löschen …“. Klick auf die Sequenz selbst wählt sie weiter aus."],
+		["r-subact", "new", "Im Untermenü einer nicht aktiven Sequenz umbenennen, leeren, löschen; eine andere kopieren.", "Trifft genau diese Sequenz, die aktive bleibt (Kopie wird aktiv). Leere Sequenz: Kopieren/Leeren grau mit Grund."],
+		["r-new", "new", "„Neue leere Sequenz“ direkt im Menü.", "Neue Sequenz wird aktiv."],
+		["r-prompt", "new", "Import-Dialog öffnen.", "Erklärt: Wowhead „Share“ → „Copy Link“, Icy Veins Adresse aus der Browserzeile. Text passt in den Dialog."],
+	]},
+	{ id: "shots", title: "9 · Screenshots für CurseForge", items: [
 		["sh-setup", "shot", "Vorbereitung: Charakter mit hübschem Hintergrund, Chat klein, <code>/console screenshotQuality 10</code>. Screenshot mit <kbd>Druck</kbd> (landet in <code>_forever_\\Screenshots</code>).", ""],
 		["sh-rec", "shot", "<b>Aufnahme</b>: Mitte der Aufnahme, Baum zeigt grüne, goldene und gesperrte Talente, Leiste rot getönt mit Stufen.", "Hauptbild der Seite."],
 		["sh-preview", "shot", "<b>Vorschau</b>: ganze Sequenz im Baum mit Stufen-Angaben, Maus über einem geplanten Talent (Tooltip).", ""],
@@ -166,10 +181,25 @@ const PLAN = [
 	]},
 ];
 
+// Ergebnisse, die Max schon gemeldet hat: ok = bestanden, na = nicht testbar (wird nur gesetzt, solange der Punkt
+// im Browser noch keinen eigenen Stand hat)
+const REPORTED = {
+	"08.12.": { ok: ["prep-pull", "prep-restart", "prep-bugsack", "b-login", "b-empty", "b-rectip", "b-rec", "b-undo", "b-combat",
+		"b-full", "b-edit", "b-rclick", "m-open", "m-layout", "m-disabled", "m-stay", "m-side", "m-check", "m-tooltips",
+		"s-migr", "s-new", "s-copy", "s-rename", "s-clear", "s-delete", "s-stale", "p-on", "p-tree", "p-click", "p-upto",
+		"p-end", "p-compact", "p-empty", "i-wh", "i-name", "i-replace", "i-noorder1", "i-noorder2", "i-icy", "i-wrong", "i-rec",
+		"a-warn", "a-adjust", "a-copy", "a-switch", "a-view", "a-rec", "l-glow", "l-compact", "l-inspect", "l-slash", "l-de-en",
+		"sh-setup", "sh-rec", "sh-preview", "sh-level", "sh-menu", "sh-import", "sh-adjust", "sh-compact"],
+		na: ["b-hint", "s-shared", "l-dual", "sh-en"] },
+};
 const KEY = "mjts-testplan-1.2.0";
 let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { state = {}; }
 state.items = state.items || {}; state.notes = state.notes || {}; state.collapsed = state.collapsed || {};
+for (const [date, r] of Object.entries(REPORTED)) {
+	for (const id of r.ok) if (!state.items[id]) state.items[id] = { ok: true, date };
+	for (const id of r.na) if (!state.items[id]) state.items[id] = { ok: true, na: true, date };
+}
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 const TAGS = { new: "neu", reg: "alt", shot: "Screenshot" };
 const strip = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d.textContent; };
@@ -192,10 +222,11 @@ function render() {
 			row.className = "item" + (s.ok ? " checked" : "") + (s.problem ? " problem" : "") + (type === "shot" ? " shot" : "");
 			const cb = document.createElement("input");
 			cb.type = "checkbox"; cb.checked = !!s.ok; cb.id = "cb-" + id;
-			cb.onchange = () => { (state.items[id] = state.items[id] || {}).ok = cb.checked; if (cb.checked) state.items[id].problem = false; save(); render(); };
+			cb.onchange = () => { state.items[id] = { ok: cb.checked }; save(); render(); };
 			const t = document.createElement("label");
 			t.className = "t"; t.htmlFor = cb.id;
-			t.innerHTML = `<span class="tag ${type}">${TAGS[type]}</span>${text}` + (exp ? `<span class="exp">${exp}</span>` : "");
+			const done = s.na ? ` <span class="tag na">nicht testbar</span>` : (s.ok && s.date ? ` <span class="tag date">getestet ${s.date}</span>` : "");
+			t.innerHTML = `<span class="tag ${type}">${TAGS[type]}</span>${text}${done}` + (exp ? `<span class="exp">${exp}</span>` : "");
 			const pb = document.createElement("button");
 			pb.className = "pb"; pb.textContent = "Problem";
 			pb.title = "Als fehlerhaft markieren (Details in die Notiz des Abschnitts)";
@@ -231,6 +262,7 @@ document.getElementById("export").onclick = async () => {
 		for (const [id, , text] of sec.items) {
 			const s = state.items[id] || {};
 			if (s.problem) bad.push("  PROBLEM: " + strip(text));
+			else if (s.na) continue;
 			else if (!s.ok) open.push("  offen: " + strip(text));
 		}
 		const note = (state.notes[sec.id] || "").trim();
@@ -251,7 +283,7 @@ document.getElementById("collapse").onclick = () => {
 	save(); render();
 };
 document.getElementById("reset").onclick = () => {
-	if (confirm("Alle Haken, Probleme und Notizen für 1.2.0 löschen?")) { state = { items: {}, notes: {}, collapsed: {} }; save(); render(); }
+	if (confirm("Alle Haken, Probleme und Notizen für 1.2.0 löschen? Gemeldete Ergebnisse (08.12.) werden wieder eingetragen.")) { localStorage.removeItem(KEY); location.reload(); }
 };
 render();
 </script>

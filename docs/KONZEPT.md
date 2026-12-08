@@ -97,7 +97,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
   „vollständig – bearbeiten/neu aufnehmen?“ ausgelöst, also `Rec:Start`. Ursache nicht sicher reproduziert;
   vermutlich der Klick zum Schließen des Menüs, der auf dem Aufnahme-Knopf landete. Getrennte Knöpfe lösen das.
 - **Menü statt Blizzard-Einstellungen** (das Einstellungsfenster schließt das Talentfenster): Sequenzen (Auswahl),
-  „Sequenz verwalten“ (neu, kopieren, umbenennen, leeren, löschen), Wowhead-Import, Regel-Prüfung, Minimal Footprint,
+  „Sequenz verwalten“ (neu, kopieren, umbenennen, leeren, löschen; seit dem Ingame-Test als Untermenü je Sequenz), Wowhead-Import, Regel-Prüfung, Minimal Footprint,
   Tooltips. Die Blizzard-Seite bleibt für `/mjts` und das AddOn-Menü.
 - Import in eine nicht leere Sequenz: *Ersetzen* (Name bleibt) oder *Neue Sequenz*. Neue oder bisher leere Sequenz:
   Standardname `WH-<Baum>` bzw. `ICV-<Baum>` (Baum mit den meisten Punkten, Name aus dem Spiel) und gleich die
@@ -152,6 +152,16 @@ allein ist auf CurseForge schon ein Classic-Addon).
   Talentfenster (`GetOpenMenu():GetOwnerRegion()`), damit es offen bleibt, wenn ein Haken die Leiste umschaltet;
   Inspect beendet Vorschau und Aufnahme.
 
+- **Ingame-Test Max (08.12.), umgesetzt:** Overlays ignorieren Blizzards Alpha (`SetIgnoreParentAlpha`; gesperrte
+  Talente sind halb ausgeblendet, das hat die Klickfläche geerbt → echtes Talent schien durch). Volle Leiste:
+  Zahnrad und Aufnahme-Knopf je halbe Höhe. Hinweise in der Leiste nie umbrechen (`FitText`: lang → kurz → nichts,
+  gemessen mit `GetUnboundedStringWidth`). Anpassen-Rückfrage: „So lassen“ statt „Abbrechen“. Töne: nur bei direkter
+  Bedienung (Aufnahme-Knopf, Esc), nicht bei Menü/Rückfrage (die klicken selbst → klang doppelt); nach Import keine
+  Anpassen-Rückfrage mehr (zu viele Fenster nacheinander), nur das Warnsymbol. Verwalten per Untermenü an jeder
+  Sequenz (Radio mit Kindern – Blizzards Menü unterstützt das, Klick wählt weiter aus) statt „Sequenzen verwalten“.
+  Import-Dialog/README/CurseForge erklären die Link-Herkunft; Hinweis „Standard-Talentfenster“.
+  Nicht testbar bei Max: Fenster skalieren (geht im Forever-Client nicht), Dual Spec (noch nicht freigeschaltet).
+
 ## SavedVariables
 - `MJTalentSequenceDB` (Account): `tooltips`, `minimal`, `autoAdjust`, `version`, `legacyImported`, `gateCache`.
 - `MJTalentSequenceCharDB` (Charakter, `version = 2`): `sequences = { {name, steps = { {node, spell}, … }}, … }`,
@@ -162,7 +172,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (293 Prüfungen, inkl. Locales-Vollständigkeit).
+  (316 Prüfungen, inkl. Locales-Vollständigkeit).
 - Ingame ab 1.2.0: **`docs/testplan.html`** (im Browser öffnen, Haken bleiben gespeichert) – alle Tests zum
   Abhaken plus Screenshot-Aufgaben für die CurseForge-Seite. Bei jeder neuen Funktion dort ergänzen.
 - Ingame (BugSack offen):
@@ -192,8 +202,8 @@ allein ist auf CurseForge schon ein Classic-Addon).
 - Ab 08.12.2026 Weiterentwicklung in Claude-Code-Sessions direkt in diesem Repo (Regeln: `CLAUDE.md`).
 - 1.2.0 (08.12.2026, Branch `claude/project-thread-idquul`): mehrere Sequenzen, Zahnrad-Menü, Rechtsklick-Fehler.
   Abgleich mit der Skillung (Anpassen + Option), Wowhead ohne Reihenfolge, Icy-Veins-Import (neue Datei in der TOC →
-  Neustart nötig), Vorschau im Baum, UX-Prüfung und Code-Review umgesetzt. Smoke-Test grün (293 Prüfungen),
-  **Ingame-Test (`docs/testplan.html`) steht aus**.
+  Neustart nötig), Vorschau im Baum, UX-Prüfung und Code-Review umgesetzt. Smoke-Test grün (316 Prüfungen). Ingame-Test 08.12. größtenteils bestanden, Nachtest (Testplan Abschnitt 8)
+  **steht aus**; Dual Spec offen (bei Max noch nicht freigeschaltet).
 
 ## Offen
 1. Ingame-Test 1.1.0 (Import mit echtem Link, Einfügemarke, Abzeichen), danach Tag `v1.1.0`.

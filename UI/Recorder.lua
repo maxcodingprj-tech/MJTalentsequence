@@ -39,8 +39,16 @@ function Rec:ActiveSpec()
 	return (C_SpecializationInfo.GetActiveSpecGroup and C_SpecializationInfo.GetActiveSpecGroup()) or 1
 end
 
+-- Töne nur bei direkter Bedienung (Aufnahme-Knopf, Esc): Menü und Rückfragen klicken schon selbst,
+-- sonst klingt es doppelt.
 function Rec:Toggle()
-	if recording then self:Stop() else self:Start() end
+	if recording then
+		self:Stop()
+		ns.Sound("IG_MAINMENU_OPTION_CHECKBOX_OFF")
+	else
+		self:Start()
+		if recording then ns.Sound("IG_MAINMENU_OPTION_CHECKBOX_ON") end
+	end
 end
 
 -- mode: nil = normal (bei vollständiger Reihenfolge wird gefragt), "edit" = vollständige Reihenfolge bearbeiten,
@@ -75,7 +83,6 @@ function Rec:Start(mode)
 	keyFrame:Show()
 	keyFrame:SetPropagateKeyboardInput(true)
 	modFrame:RegisterEvent("MODIFIER_STATE_CHANGED")
-	ns.Sound("IG_MAINMENU_OPTION_CHECKBOX_ON")
 	bar:Refresh()
 end
 
@@ -89,7 +96,6 @@ function Rec:Stop()
 	GameTooltip:Hide()
 	local n = #ns:GetSteps(self.spec)
 	if n > 0 then ns.Print(L.DONE:format(ns:SequenceName(self.spec), n, ns.MAX_POINTS)) end
-	ns.Sound("IG_MAINMENU_OPTION_CHECKBOX_OFF")
 	if ns.bar then ns.bar:Refresh() end
 end
 
@@ -412,6 +418,9 @@ function Rec:SyncOverlays(tf, m, steps)
 		if n and btn:IsShown() then
 			local o = Acquire()
 			o:SetParent(btn)
+			-- Blizzard blendet gesperrte Talente halb aus; das darf die Klickfläche nicht erben, sonst scheint
+			-- das echte Talent durch
+			if o.SetIgnoreParentAlpha then o:SetIgnoreParentAlpha(true) end
 			o:SetAllPoints(btn)
 			o:SetFrameLevel(btn:GetFrameLevel() + 20)
 			o.nodeID = id
@@ -458,6 +467,7 @@ keyFrame:SetScript("OnKeyDown", function(self, key)
 	if key == "ESCAPE" then
 		self:SetPropagateKeyboardInput(false)
 		if recording then Rec:Stop() else Rec:StopPreview() end
+		ns.Sound("IG_MAINMENU_OPTION_CHECKBOX_OFF")
 	else
 		self:SetPropagateKeyboardInput(true)
 	end

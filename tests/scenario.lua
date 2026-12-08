@@ -1,6 +1,12 @@
 local function check(cond, msg) if not cond then error("FAIL: " .. msg, 2) end log("ok", msg) end
 local function lastErr() for i = #LOG, 1, -1 do if LOG[i]:match("^ERR") then return LOG[i] end end end
 local function lastChat() for i = #LOG, 1, -1 do if LOG[i]:match("^CHAT") then return LOG[i] end end end
+-- Untermenü einer Sequenz im Menü: Eintrag „<Name>  (n/51)…“, darin label
+function seqItem(name, label)
+	for _, t in ipairs(MENU_ORDER) do
+		if t:sub(1, #name + 3) == name .. "  (" then return MENU[t].children[label] end
+	end
+end
 
 -- Vorgänger MJTalentPath war noch installiert (Migrations-Stub lädt seine Daten)
 MJTalentPathDB = { tooltips = true, minimal = false }
@@ -361,14 +367,14 @@ tf:SetTab(2); Flush()
 
 -- Menü: Leeren (nur aktiv, wenn es etwas zu leeren gibt)
 ns.bar:OpenMenu(MJTalentSequenceBar.SettingsButton)
-check(MENU['Clear "Secondary"…'] and MENU['Clear "Secondary"…'].enabled, "Leeren aktiv, Eintrag nennt die Sequenz")
-MENU['Clear "Secondary"…'].fn()
+check(seqItem("Secondary", "Clear…") and seqItem("Secondary", "Clear…").enabled, "Leeren aktiv, Eintrag nennt die Sequenz")
+seqItem("Secondary", "Clear…").fn()
 check(POPUP == "MJTALENTSEQUENCE_CLEAR" and POPUP_TEXT:match('"Secondary"'), "Leeren fragt nach, mit Namen der Sequenz")
 AcceptPopup()
 check(#ns:GetSteps(2) == 0, "Geleert")
 ns.bar:OpenMenu(MJTalentSequenceBar.SettingsButton)
-check(not MENU['Clear "Secondary"…'].enabled, "Leeren deaktiviert bei leerer Reihenfolge")
-check(MENU['Clear "Secondary"…']:TooltipText() == "The sequence is empty.", "Ausgegrauter Eintrag erklärt den Grund im Tooltip")
+check(not seqItem("Secondary", "Clear…").enabled, "Leeren deaktiviert bei leerer Reihenfolge")
+check(seqItem("Secondary", "Clear…"):TooltipText() == "The sequence is empty.", "Ausgegrauter Eintrag erklärt den Grund im Tooltip")
 tf:SetTab(1); Flush()
 
 -- Fenster schließen beendet Aufnahme
@@ -464,7 +470,7 @@ local function entry(i)
 	local want = ("%s  (%d/51)"):format(q.name, #q.steps)
 	for _, t in ipairs(MENU_ORDER) do if t == want or t:sub(1, #want + 2) == want .. "  " then return MENU[t] end end
 end
-local function item(fmt) return MENU[fmt:format(ns:SequenceName(ns.bar:ShownSpec()))] end
+local function item(label) return seqItem(ns:SequenceName(ns.bar:ShownSpec()), label) end
 
 -- Rechtsklick auf den Aufnahme-Knopf tut nichts mehr (hat früher das Menü geöffnet und dabei manchmal
 -- die Aufnahme-Rückfrage ausgelöst)
@@ -513,7 +519,7 @@ check(ns.bar.slots[1].group.node == 101 and ns.bar.slots[1].group.last == 5, "Le
 
 -- Kopie ist unabhängig
 ns.bar:OpenMenu(cog)
-item('Copy "%s"').fn()
+item("Copy").fn()
 local copy = ns:GetSequence(1)
 check(copy ~= primary and copy.name == primary.name .. " (copy)" and #copy.steps == nPrimary, "Kopie mit allen Schritten")
 copy.steps[1].node = 999
@@ -524,20 +530,20 @@ check(ns:GetSequence(1).name == primary.name .. " (copy) 2", "Gleicher Name beko
 
 -- Umbenennen
 ns.bar:OpenMenu(cog)
-item('Rename "%s"…').fn()
+item("Rename…").fn()
 check(POPUP == "MJTALENTSEQUENCE_RENAME" and POPUP_FRAME:GetEditBox():GetText() == primary.name .. " (copy) 2", "Umbenennen fragt mit dem alten Namen")
 AcceptPopup("  Holy |cffff0000PvP  ")
 check(ns:GetSequence(1).name == "Holy cffff0000PvP", "Name bereinigt (Leerzeichen, Farbcodes)")
 ns.bar:OpenMenu(cog)
-item('Rename "%s"…').fn()
+item("Rename…").fn()
 AcceptPopup("   ")
 check(ns:GetSequence(1).name == "Holy cffff0000PvP", "Leerer Name ändert nichts")
 ns.bar:OpenMenu(cog)
-item('Rename "%s"…').fn()
+item("Rename…").fn()
 AcceptPopup(primary.name:upper())
 check(ns:GetSequence(1).name == primary.name:upper() .. " 2", "Vorhandener Name (auch anders geschrieben) bekommt eine Nummer")
 ns.bar:OpenMenu(cog)
-item('Rename "%s"…').fn()
+item("Rename…").fn()
 AcceptPopup(string.rep("x", 60))
 check(#ns:GetSequence(1).name == 40, "Name auf 40 Zeichen gekürzt")
 
@@ -551,12 +557,12 @@ check(ns:GetSteps(2) == primary.steps, "Secondary nutzt die Sequenz von Primary"
 -- Löschen: nur mit Rückfrage; beide Specs, die sie benutzt haben, bekommen verschiedene andere
 local count = #ns:Sequences()
 ns.bar:OpenMenu(cog)
-item('Delete "%s"…').fn()
+item("Delete…").fn()
 check(POPUP == "MJTALENTSEQUENCE_DELETE" and POPUP_TEXT:find(primary.name, 1, true), "Löschen fragt mit Namen nach")
 CancelPopup()
 check(#ns:Sequences() == count, "Abbrechen löscht nichts")
 ns.bar:OpenMenu(cog)
-item('Delete "%s"…').fn()
+item("Delete…").fn()
 AcceptPopup()
 check(#ns:Sequences() == count - 1 and not findSeq(primary.name), "Sequenz gelöscht")
 check(ns.cdb.active[1] and ns.cdb.active[2] and ns.cdb.active[1] ~= ns.cdb.active[2], "Beide Specs zeigen danach auf verschiedene vorhandene Sequenzen")
@@ -568,7 +574,7 @@ ns:DeleteSequence(2)
 check(ns:GetSequence(1) == seqC and ns:GetSequence(2) == seqA, "Löschen einer anderen Sequenz ändert die Auswahl nicht")
 while #ns:Sequences() > 1 do ns:DeleteSequence(#ns:Sequences()) end
 ns.bar:OpenMenu(cog)
-check(not item('Delete "%s"…').enabled, "Letzte Sequenz lässt sich nicht löschen")
+check(not item("Delete…").enabled, "Letzte Sequenz lässt sich nicht löschen")
 tf:SetTab(1); Flush()
 
 -- Import als neue Sequenz statt Ersetzen
@@ -845,22 +851,22 @@ A.name = "A"; setSteps(S({ 101, 5 }))
 local B = ns.cdb.sequences[ns:AddSequence("B", S({ 102, 3 }))]
 -- Leeren-Rückfrage für A offen, dann auf B gewechselt: Bestätigen leert A, nicht B
 ns.bar:OpenMenu(bar.SettingsButton)
-MENU['Clear "A"…'].fn()
+seqItem("A", "Clear…").fn()
 ns:SetActiveSequence(1, ns:IndexOfSequence(B)); ns.bar:Refresh()
 AcceptPopup()
 check(#A.steps == 0 and #B.steps == 3, "Offene Leeren-Rückfrage leert die Sequenz, deren Namen sie zeigt")
 -- Umbenennen erneut geöffnet (für eine andere Sequenz): die alte Rückfrage wird abgebrochen, nur B ändert sich
 ns:SetActiveSequence(1, ns:IndexOfSequence(A)); ns.bar:OpenMenu(bar.SettingsButton)
-MENU['Rename "A"…'].fn()
+seqItem("A", "Rename…").fn()
 ns:SetActiveSequence(1, ns:IndexOfSequence(B)); ns.bar:OpenMenu(bar.SettingsButton)
-MENU['Rename "B"…'].fn()
+seqItem("B", "Rename…").fn()
 check(#POPUPS == 1 and POPUP_FRAME:GetEditBox():GetText() == "B", "Zweites Umbenennen ersetzt das erste")
 AcceptPopup("B2")
 check(A.name == "A" and B.name == "B2", "Nur die zuletzt gezeigte Sequenz umbenannt")
 -- Löschen-Rückfrage für eine inzwischen gelöschte Sequenz: tut nichts
 local C = ns.cdb.sequences[ns:AddSequence("C", {})]
 ns:SetActiveSequence(1, ns:IndexOfSequence(C)); ns.bar:OpenMenu(bar.SettingsButton)
-MENU['Delete "C"…'].fn()
+seqItem("C", "Delete…").fn()
 ns:DeleteSequence(ns:IndexOfSequence(C))
 local nSeq = #ns:Sequences()
 AcceptPopup()
@@ -873,7 +879,7 @@ ns.DoImport(URL)
 check(POPUP == "MJTALENTSEQUENCE_IMPORT_REPLACE" and POPUP_TEXT:find('"B2"', 1, true), "Import fragt für B2")
 ns:SetActiveSequence(1, ns:IndexOfSequence(A)); ns.bar:OpenMenu(bar.SettingsButton)
 setSteps(S({ 101, 2 }))
-MENU['Clear "A"…'].fn()
+seqItem("A", "Clear…").fn()
 check(#POPUPS == 2 and POPUP == "MJTALENTSEQUENCE_CLEAR", "Zwei Rückfragen offen")
 AcceptPopup()
 check(#A.steps == 0 and POPUP == "MJTALENTSEQUENCE_IMPORT_REPLACE", "Leeren betrifft nur A, Import-Frage bleibt offen")
@@ -890,7 +896,7 @@ check(not Rec:IsRecording() and POPUP == "MJTALENTSEQUENCE_IMPORT_REPLACE", "Imp
 CancelPopup()
 check(#A.steps == 1, "Abbrechen: Aufnahme gespeichert, nichts importiert")
 
--- Name nach Import: Enter speichert; danach (bei Abweichung) die Anpassen-Frage
+-- Name nach Import: Enter speichert; danach keine weitere Rückfrage, Abweichung nur als Warnsymbol
 setSteps({})
 PURCHASED = { [101] = 5, [201] = 1 }
 ns.DoImport(URL)
@@ -898,7 +904,15 @@ check(POPUP == "MJTALENTSEQUENCE_NAME_IMPORT", "Namensfrage nach Import")
 EnterPopup("Mit Enter")
 check(A.name == "Mit Enter" and POPUP == nil, "Enter speichert den Namen")
 Flush()
-check(POPUP == "MJTALENTSEQUENCE_ADJUST" and POPUP_DATA.seq == A, "Danach Anpassen-Frage für genau diese Sequenz")
+check(POPUP == nil and bar.Warn:IsShown() and bar.Warn.mode == "warn", "Nach dem Import keine Anpassen-Rückfrage, nur das Warnsymbol")
+ResetPopups()
+ns.DoImport(URL)
+AcceptPopup()
+Flush()
+check(POPUP == nil and bar.Warn:IsShown(), "Auch beim Ersetzen keine Anpassen-Rückfrage")
+bar.Warn:GetScript("OnClick")(bar.Warn, "LeftButton")
+check(POPUP == "MJTALENTSEQUENCE_ADJUST" and POPUP_DATA.seq == A and StaticPopupDialogs.MJTALENTSEQUENCE_ADJUST.button2 == "Keep as is",
+	"Warnsymbol fragt für genau diese Sequenz, Knopf „So lassen“ statt „Abbrechen“")
 CancelPopup()
 PURCHASED = {}; ns.bar:Refresh()
 
@@ -961,4 +975,83 @@ Rec:Start()
 check(recTitle():match("^Finish recording"), "Tooltip: während Aufnahme -> Beenden")
 Rec:Stop()
 check(lastChat():find('Sequence "Mit Enter" saved: 5/51', 1, true), "Ende der Aufnahme nennt die Sequenz")
+
+---------------------------------------------------------------- 1.2.0: Rückmeldungen aus Max' Ingame-Test
+-- Klickflächen erben Blizzards Ausblenden gesperrter Talente nicht (sonst scheint das echte Talent durch)
+setSteps(S({ 101, 5 }))
+Rec:StartPreview()
+local o101 = FIND_OVERLAY(101)
+check(o101 and o101._ignoreParentAlpha == true and FIND_OVERLAY(109)._ignoreParentAlpha == true, "Vorschau: Overlays ignorieren Blizzards Alpha")
+Rec:StopPreview()
+Rec:Start()
+check(FIND_OVERLAY(103)._ignoreParentAlpha == true, "Aufnahme: Overlays ignorieren Blizzards Alpha")
+Rec:Stop()
+
+-- Zahnrad und Aufnahme-Knopf in der vollen Leiste etwa gleich groß
+check(bar.SettingsButton._h == 30 and bar.SettingsButton.Icon._w == 16, "Volle Leiste: Zahnrad halbe Höhe, größeres Symbol")
+
+-- Hinweise bleiben einzeilig: lang, sonst kurz, sonst nichts
+bar.Track:SetWidth(1200)
+Rec:StartPreview()
+check(bar.ModeHint:GetText() == "Preview  ·  Click an icon: tree up to that level  ·  Esc: end preview", "Breite Leiste: ganzer Vorschau-Hinweis")
+bar.Track:SetWidth(200)
+ns.bar:Refresh()
+check(bar.ModeHint:GetText() == "Esc: end preview", "Schmale Leiste: nur die Kurzform (" .. tostring(bar.ModeHint:GetText()) .. ")")
+bar.Track:SetWidth(130)
+ns.bar:Refresh()
+check(bar.ModeHint:GetText() == "", "Kein Platz: kein Hinweis statt umgebrochener Zeilen")
+Rec:StopPreview()
+bar.Track:SetWidth(170)
+Rec:Start()
+check(ns.bar.placeholder.Hint:GetText() == "Esc: finish", "Aufnahme bei wenig Platz: Kurzform")
+Rec:Stop()
+bar.Track:SetWidth(0)
+
+-- Töne: einer pro Aktion, keiner, wo Menü oder Rückfrage schon selbst klicken
+SOUNDS = {}
+bar.RecordButton:GetScript("OnClick")(bar.RecordButton, "LeftButton")
+check(Rec:IsRecording() and #SOUNDS == 1, "Aufnahme-Knopf: genau ein Ton")
+SOUNDS = {}
+Rec.keyFrame:GetScript("OnKeyDown")(Rec.keyFrame, "ESCAPE")
+check(not Rec:IsRecording() and #SOUNDS == 1, "Esc: genau ein Ton")
+SOUNDS = {}
+ns.bar:OpenMenu(bar.SettingsButton)
+MENU["Preview sequence in the tree"].set()
+check(Rec:IsPreviewing() and #SOUNDS == 0, "Vorschau übers Menü: kein eigener Ton (das Menü klickt schon)")
+Rec:StopPreview()
+setSteps(full)
+SOUNDS = {}
+bar.RecordButton:GetScript("OnClick")(bar.RecordButton, "LeftButton")
+check(POPUP == "MJTALENTSEQUENCE_OVERWRITE" and #SOUNDS == 0, "Volle Sequenz: Rückfrage ohne zusätzlichen Ton")
+AcceptPopup()
+check(Rec:IsRecording() and #SOUNDS == 0, "Aufnahme aus der Rückfrage: kein zusätzlicher Ton")
+Rec:Stop()
+
+-- Untermenü je Sequenz: verwalten, ohne sie vorher auszuwählen
+ResetPopups()
+while #ns:Sequences() > 1 do ns:DeleteSequence(#ns:Sequences()) end
+local X = ns:GetSequence(1); X.name = "X"; setSteps(S({ 101, 3 }))
+local Y = ns.cdb.sequences[ns:AddSequence("Y", S({ 102, 2 }))]
+ns.bar:OpenMenu(bar.SettingsButton)
+local order = table.concat(MENU_ORDER, "|")
+check(not order:find("Manage sequences", 1, true) and order:find("New empty sequence", 1, true), "Kein „Sequenzen verwalten“ mehr, „Neue leere Sequenz“ direkt im Menü")
+check(seqItem("Y", "Copy") and seqItem("Y", "Rename…") and seqItem("Y", "Clear…") and seqItem("Y", "Delete…"), "Jede Sequenz hat ihr Untermenü")
+seqItem("Y", "Rename…").fn()
+AcceptPopup("Y neu")
+check(Y.name == "Y neu" and ns:GetSequence(1) == X, "Umbenennen über das Untermenü, aktive Sequenz bleibt")
+ns.bar:OpenMenu(bar.SettingsButton)
+seqItem("Y neu", "Copy").fn()
+local Yc = ns:GetSequence(1)
+check(Yc.name == "Y neu (copy)" and #Yc.steps == 2 and Yc.steps[1].node == 102, "Kopieren kopiert genau diese Sequenz und aktiviert die Kopie")
+ns.bar:OpenMenu(bar.SettingsButton)
+seqItem("X", "Clear…").fn()
+check(POPUP_TEXT:find('"X"', 1, true), "Leeren fragt mit dem Namen der Sequenz aus dem Untermenü")
+AcceptPopup()
+check(#X.steps == 0 and #Yc.steps == 2, "Nur X geleert")
+ns.bar:OpenMenu(bar.SettingsButton)
+check(not seqItem("X", "Clear…").enabled and not seqItem("X", "Copy").enabled and seqItem("X", "Copy"):TooltipText() == "The sequence is empty.", "Leere Sequenz: Kopieren/Leeren grau mit Grund")
+seqItem("X", "Delete…").fn()
+AcceptPopup()
+check(not ns:IndexOfSequence(X) and ns:GetSequence(1) == Yc, "Löschen über das Untermenü")
+check(StaticPopupDialogs.MJTALENTSEQUENCE_IMPORT.text:find("Copy Link", 1, true) and StaticPopupDialogs.MJTALENTSEQUENCE_IMPORT.text:find("address bar", 1, true), "Import-Dialog sagt, woher die Links kommen")
 check(#ERRORS == 1, "Keine Lua-Fehler im ganzen Szenario")

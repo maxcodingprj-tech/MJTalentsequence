@@ -37,5 +37,14 @@ direkt im Talentfenster auf und prüft jeden Klick gegen die Regeln des Baums.
 7. **Screenshots** aus dem Testplan (Abschnitt „Screenshots für CurseForge“) unter *Images* hochladen, jeweils mit
    kurzem englischem Titel; das stärkste Bild (Aufnahme mit grünem/gesperrtem Baum oder Vorschau) als erstes.
 
+## Auf der CurseForge-Seite deutlich machen
+- Woher die Links kommen (steht auch in README und im Import-Dialog): Wowhead „Share“ → „Copy Link“;
+  Icy Veins: Build im Rechner öffnen, Adresse aus der Browserzeile kopieren.
+- Entworfen für das **Standard-Talentfenster von WoW Forever**; Addons, die das Talentfenster ersetzen oder
+  umbauen, werden nicht unterstützt.
+- Screenshots: Max' Aufnahmen liegen in `C:\Users\mag01\Desktop\MJTSScreenS`, eine Auswahl als JPG in
+  `docs/screenshots/` (für die README). `Menu.png` und `Link.png` zeigen den Stand vor der Menü-/Dialog-Änderung
+  vom 08.12. – vor dem Upload neu aufnehmen.
+
 ## Vorschlag Summary ab 1.2.0 (max. ~120 Zeichen)
 Record, preview and follow your talent order right in the WoW Forever talent window – import from Wowhead or Icy Veins.

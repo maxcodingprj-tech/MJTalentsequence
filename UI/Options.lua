@@ -87,7 +87,7 @@ end
 
 -- data = { steps, spec, source, seq }: seq = Ziel beim Ersetzen (Tabelle, wie beim Öffnen der Rückfrage).
 -- asNew: als eigene Sequenz anlegen und aktivieren. Neue (oder bisher leere) Sequenzen bekommen den
--- Standardnamen und gleich die Frage nach einem eigenen Namen; danach ggf. die Anpassen-Frage.
+-- Standardnamen und gleich die Frage nach einem eigenen Namen.
 local function ApplyImport(data, asNew)
 	ns.Recorder:Stop()
 	ns.Recorder:StopPreview(true)
@@ -108,11 +108,11 @@ local function ApplyImport(data, asNew)
 	for i, st in ipairs(steps) do seq.steps[i] = st end
 	ns.Print(L.IMPORTED:format(seq.name, #steps, ns.MAX_POINTS))
 	if not ns.bar then return end
+	-- Keine Anpassen-Rückfrage hinterher (zu viele Fenster nacheinander): Weicht die Sequenz von den gelernten
+	-- Talenten ab, zeigt die Leiste das Warnsymbol.
+	ns.bar:Refresh()
 	if fresh then
-		ns.bar:Refresh()
-		StaticPopup_Show("MJTALENTSEQUENCE_NAME_IMPORT", seq.name, nil, { seq = seq, offerAdjust = true })
-	else
-		ns.bar:OfferAdjust()
+		StaticPopup_Show("MJTALENTSEQUENCE_NAME_IMPORT", seq.name, nil, { seq = seq })
 	end
 end
 

@@ -15,13 +15,20 @@ No website, no import strings, no guessing. Open your talents, click the record 
 - **See what you already have.** While recording, talents your character has already learned show a small blue rank badge.
 - **Follow it while levelling.** A bar below the talent window shows the whole sequence with the level for each point. Talents you already have are ticked off, the next one is highlighted in the bar and glows in the tree – but only when you actually have a free talent point.
 - **Starts where you are.** Already level 25? Everything you've learned counts as done, the next talent is the first one you're missing.
-- **As many sequences as you like.** Keep a levelling sequence, a respec plan and a few experiments side by side, saved per character. Switch, copy, rename or delete them in the menu – nothing gets overwritten by accident.
+- **As many sequences as you like.** Keep a levelling sequence, a respec plan and a few experiments side by side, saved per character. Switch them in the cog menu; hover a sequence there to copy, rename, clear or delete it – nothing gets overwritten by accident.
 - **Dual spec:** primary and secondary specialization each pick their own sequence (or share one). The glow follows your active spec.
 - **Minimal Footprint** (optional): a small panel next to the window with just the record button and your next two talents.
 - **Fits your talents.** Already spent points differently than the sequence? A warning icon shows it, and one click moves the points you already have to the front – the rest of the sequence keeps its order. Or let the bar simply show the sequence adjusted to your talents, without changing it.
 - **Warns about broken sequences.** If a talent changes in a patch, the affected step is marked red with the reason.
 - Tooltips everywhere, and they can be turned off (cog menu, or Shift-click the record button).
 - English and German.
+
+## Screenshots
+
+![Preview a sequence in the tree](https://raw.githubusercontent.com/maxcodingprj-tech/MJTalentsequence/main/docs/screenshots/preview.jpg)
+![Follow the sequence while levelling](https://raw.githubusercontent.com/maxcodingprj-tech/MJTalentsequence/main/docs/screenshots/levelling.jpg)
+![Warning when your learned talents differ from the sequence](https://raw.githubusercontent.com/maxcodingprj-tech/MJTalentsequence/main/docs/screenshots/adjust.jpg)
+![Minimal Footprint side panel](https://raw.githubusercontent.com/maxcodingprj-tech/MJTalentsequence/main/docs/screenshots/minimal-footprint.jpg)
 
 ## How to use
 
@@ -30,7 +37,14 @@ No website, no import strings, no guessing. Open your talents, click the record 
 3. Click your talents in the order you want to learn them. Right-click to undo, Esc to stop.
 4. Level up: the next talent glows when you have a free point.
 
-The small cog above the record button opens the menu: pick or manage sequences, preview a sequence in the tree, import from Wowhead or Icy Veins, display options and a rule check – all without leaving the talent window.
+The small cog above the record button opens the menu: pick sequences (hover one to manage it), preview a sequence in the tree, import from Wowhead or Icy Veins, display options and a rule check – all without leaving the talent window.
+
+## Where do I get an import link?
+
+- **Wowhead** (WoW Forever talent calculator): build your talents, click **Share**, then **Copy Link**. Open the "Talent Order" panel first if you want the exact order – without it, a levelling order is suggested.
+- **Icy Veins** (WoW Forever talent calculator): open the build in the calculator and copy the address from your browser's address bar (it ends in `#tc-…`).
+
+Paste the link via the cog menu › *Import (Wowhead / Icy Veins)…* or `/mjts import`.
 
 ## Commands
 
@@ -41,7 +55,7 @@ The small cog above the record button opens the menu: pick or manage sequences, 
 ## Good to know
 
 - The addon never spends, refunds or applies talent points. It only records and shows.
-- Made for **World of Warcraft: Forever**. It doesn't load on other game versions.
+- Made for **World of Warcraft: Forever** and its standard talent window. It doesn't load on other game versions; addons that replace the talent window aren't supported.
 - Source code and issues: https://github.com/maxcodingprj-tech/MJTalentsequence (MIT License)
 
 ---
@@ -51,3 +65,5 @@ The small cog above the record button opens the menu: pick or manage sequences, 
 **Talent-Reihenfolge direkt im Talentfenster aufnehmen und beim Leveln Punkt für Punkt abarbeiten.**
 
 Talentfenster öffnen, links auf den Aufnahme-Knopf klicken, Talente in der gewünschten Reihenfolge anklicken (Rechtsklick: zurück, Esc: beenden). Das Zahnrad über dem Aufnahme-Knopf öffnet das Menü: beliebig viele Sequenzen pro Charakter anlegen, wechseln, kopieren, umbenennen, löschen, Vorschau im Baum, Import aus Wowhead und Icy Veins (auch Wowhead-Links ohne Reihenfolge) und alle Optionen. Passen deine gelernten Talente nicht zur Sequenz, zeigt ein Warnsymbol das an und passt sie auf Klick an. Während der Aufnahme zeigt der Baum den geplanten Stand: grün wählbar, gold voll, ausgegraut und gesperrt, wenn im Baum noch Punkte fehlen. Die Regeln kommen aus den Daten des Spiels und gelten für alle Klassen. Beim Leveln zeigt die Leiste unter dem Fenster die nächsten Talente; das nächste leuchtet, sobald ein Talentpunkt frei ist. `/mjts` öffnet die Einstellungen, `/mjts check` vergleicht die Regeln mit dem Spiel.
+
+**Import-Links:** Wowhead-Talentrechner (Forever): „Share“ → „Copy Link“. Icy Veins: den Build im Rechner öffnen und die Adresse aus der Adresszeile des Browsers kopieren. Entworfen für das Standard-Talentfenster von WoW Forever.
