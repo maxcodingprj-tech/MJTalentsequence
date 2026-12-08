@@ -15,7 +15,7 @@
 - **Sequence vs. your learned talents:** if the talents you already have don't match the sequence (a point learned
   earlier than planned, or points the sequence doesn't contain), a warning icon appears on the bar. Click it to
   adjust the sequence: points you already have move to the front, the rest keeps its order. *Adjust a copy* keeps
-  the original. Switching, copying or importing a sequence asks right away.
+  the original. Switching to or copying a sequence asks right away; after an import the icon shows it.
 - **"Show adjusted to my learned talents"** (menu and settings): the bar follows your learned talents without
   touching the saved sequence – handy if you deviate a little but want to keep the original. A blue info icon
   shows when this is active.
@@ -34,8 +34,8 @@
 - Fewer pop-ups and sounds: after an import there is no extra *Adjust?* question (the warning icon shows a
   mismatch), and each action plays at most one sound. The adjust question's third button is now *Keep as is*.
 - Cog and record button are the same size in the full bar.
-- Clearer labels everywhere: menu entries name the sequence they act on (*Clear "Primary"…*), greyed-out entries
-  explain why, confirmation buttons say what they do (*Erase and record new*, *Replace*, *Adjust this one*).
+- Clearer labels everywhere: one wording for everything, greyed-out menu entries explain why, confirmation
+  buttons say what they do (*Erase and record new*, *Replace*, *Adjust this one*).
 - The record button tooltip tells you what a click does right now (record, continue at n/51, edit, finish).
 - The bar shows how to end recording or preview (Esc), also in narrow windows.
 - Chat messages name the sequence (*Sequence "WH-Combat" saved: 51/51 points*).
