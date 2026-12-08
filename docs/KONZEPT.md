@@ -104,5 +104,14 @@ allein ist auf CurseForge schon ein Classic-Addon).
   Auf CurseForge freigegeben am 07.12.2026 (Projekt-ID 1856355). Eigenes öffentliches Repo
   `maxcodingprj-tech/MJTalentsequence` (MIT), Logo von Max (`docs/logo.svg`), daraus auch das Addon-Icon
   `Media/icon.tga`; Release per Tag `v*` über BigWigs-Packager.
-- Offen: Rahmen der Leiste passt noch nicht ganz zum Fenster-Rahmen; Idee für später: Export/Import als Text, um
-  Reihenfolgen zu teilen.
+- 1.1.0 (07.12.2026): Wowhead-Import, Einfügemarke, Abzeichen „schon gelernt“. Smoke-Test grün (150 Prüfungen),
+  bei Max eingespielt, **Ingame-Test und Tag `v1.1.0` stehen aus**.
+- Ab 08.12.2026 Weiterentwicklung in Claude-Code-Sessions direkt in diesem Repo (Regeln: `CLAUDE.md`).
+
+## Offen
+1. Ingame-Test 1.1.0 (Import mit echtem Link, Einfügemarke, Abzeichen), danach Tag `v1.1.0`.
+2. Wowhead-Import an mehreren Klassen im Spiel prüfen (Zuordnung Wowhead-Index → Talent über Reihe/Spalte;
+   Alphabet über 20 Talente pro Baum hinaus nur geraten: `x`, `y`).
+3. Icy-Veins-Import – braucht einen Beispiel-Link aus deren Forever-Rechner (mit Reihenfolge).
+4. Rahmen der Leiste passt noch nicht ganz zum Fenster-Rahmen.
+5. Idee: Export/Import als Text, um Reihenfolgen zu teilen.
