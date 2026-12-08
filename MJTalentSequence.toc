@@ -20,6 +20,7 @@
 Locales\enUS.lua
 Locales\deDE.lua [AllowLoadTextLocale deDE]
 Core\Init.lua
+Core\IcyVeinsData.lua
 Core\Model.lua
 UI\Recorder.lua
 UI\Bar.lua

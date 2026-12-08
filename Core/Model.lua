@@ -714,3 +714,37 @@ function Model.ImportWowhead(m, parsed, firstTree)
 	end
 	return steps
 end
+
+---------------------------------------------------------------- Import (Icy-Veins-Talentrechner)
+-- Link: …/wow-forever/<klasse>-talent-calculator#tc-<ein Zeichen je Punkt, in Vergabe-Reihenfolge>[~<version>]
+-- Zuordnung Zeichen -> Talent über ns.ICY_VEINS (Core/IcyVeinsData.lua). Ohne Klasse im Link gilt die eigene.
+function Model.ParseIcyVeins(text)
+	if type(text) ~= "string" then return nil end
+	text = text:gsub("%s", "")
+	local code = text:match("#tc%-([%w]+)") or text:match("^tc%-([%w]+)")
+	if not code then return nil end
+	local class = text:match("(%a+)%-talent%-calculator")
+	return { class = class and class:lower() or nil, order = code }
+end
+
+function Model.ImportIcyVeins(m, parsed, class)
+	if not m then return nil, L.ERR_NOT_OPEN end
+	local map = ns.ICY_VEINS and ns.ICY_VEINS[class]
+	if not map then return nil, L.IMPORT_MISMATCH end
+	if #parsed.order > ns.MAX_POINTS then return nil, L.IMPORT_MISMATCH end
+	local steps, count = {}, {}
+	for ch in parsed.order:gmatch(".") do
+		local id = map[ch]
+		if not id then return nil, L.IMPORT_UNKNOWN_TALENT end
+		local n = m.nodes[id]
+		if not n then return nil, L.IMPORT_MISMATCH end
+		count[id] = (count[id] or 0) + 1
+		if count[id] > n.maxRanks then return nil, L.IMPORT_MISMATCH end
+		steps[#steps + 1] = { node = id, spell = n.spellID }
+	end
+	local bad = Model.Validate(m, steps)
+	for i = 1, #steps do
+		if bad[i] then return nil, L.IMPORT_RULES:format(ns.LevelForStep(i), bad[i]) end
+	end
+	return steps
+end

@@ -118,6 +118,16 @@ allein ist auf CurseForge schon ein Classic-Addon).
   je Punkt das erste Erlaubte nach Rangfolge: 1. Endrang 1 (Fähigkeiten/Capstones), 2. Talente mit Voraussetzung,
   3. Voraussetzungen offener Talente, 4. angefangene fertig machen, 5. Reihe, dann Spalte. Faustregel nach Max'
   Wunsch; kein Abbild eines Guides. Bleibt ein Endrang unerreichbar → Abbruch; Ergebnis wird zusätzlich validiert.
+- **Icy-Veins-Import** (`Model.ParseIcyVeins`/`ImportIcyVeins`, Daten `Core/IcyVeinsData.lua`): Link
+  `…/wow-forever/<klasse>-talent-calculator#tc-<Zeichen>~<version>`; jedes Zeichen = ein Punkt in Vergabe-Reihenfolge.
+  Die Zeichen (`urlId`) sind **nicht** aus der Position ableitbar (z. B. Schurke „R“ = Relentless Strikes), stehen aber
+  mit der `nodeId` (= TraitNodeID) im JSON des Rechners. Geprüft 08.12.: über alle 22 Versionen und 9 Klassen nie
+  geändert → feste Tabelle im Addon. Abbruch bei unbekanntem Zeichen (Hinweis „Addon aktualisieren“), Talent nicht im
+  Baum, Rang zu hoch, Regelverstoß. Ohne Klasse im Link (nur `#tc-…`) gilt die eigene.
+  Tabelle neu erzeugen (Browser-Konsole auf icy-veins.com, dort sind die Dateien erreichbar):
+  `base="https://static.icy-veins.com/r2/icydb/wowf/talents"`, `index.json` → `latest`/`versions`, je Klasse
+  `<base>/<version>/<klasse>.json` → `talentGroups[].talents[]` mit `urlId` und `nodeId`; über alle Versionen auf
+  Widersprüche prüfen, dann als `ns.ICY_VEINS[klasse][urlId] = nodeId` eintragen.
 
 ## SavedVariables
 - `MJTalentSequenceDB` (Account): `tooltips`, `minimal`, `version`, `legacyImported`.
@@ -129,7 +139,7 @@ allein ist auf CurseForge schon ein Classic-Addon).
 ## Testplan
 - Ohne Spiel: `python tests/run.py` (eigenes Repo `maxcodingprj-tech/MJTalentsequence`; im Sammel-Repo
   `python tools/run_harness.py MJTalentSequence/tests/smoke_harness.lua MJTalentSequence`)
-  (227 Prüfungen, inkl. Locales-Vollständigkeit).
+  (239 Prüfungen, inkl. Locales-Vollständigkeit).
 - Ingame (BugSack offen):
   1. Login mit Stub → Chat-Hinweis „übernommen“, Leiste zeigt alte Reihenfolge.
   2. Neue Aufnahme auf einem Charakter mit schon vergebenen Punkten (Schwellen dürfen erst mit aufgenommenen Punkten
@@ -144,7 +154,8 @@ allein ist auf CurseForge schon ein Classic-Addon).
      Abgleich: Charakter mit Punkten, Sequenz kopieren und darin einen gelernten Punkt nach hinten verschieben →
      Warnsymbol, Anpassen; Sequenz mit fehlendem gelernten Talent → „nicht in der Sequenz“, Neue Sequenz.
      Option „Automatisch anpassen“ an/aus. Wowhead-Link ohne Reihenfolge (ein Baum / mehrere Bäume mit Auswahl),
-     erzeugte Reihenfolge im Spiel auf Plausibilität prüfen.
+     erzeugte Reihenfolge im Spiel auf Plausibilität prüfen. Icy-Veins-Link von Max (Schurke) importieren:
+     51 Punkte, keine Fehlermeldung → bestätigt, dass `nodeId` = TraitNodeID im Spiel.
 
 ## Stand
 - 1.0.0 (06.12.2026): Review + Umbenennung, Ingame getestet (Schwellen, Kompakt-Modus), Smoke-Test grün.
@@ -155,14 +166,15 @@ allein ist auf CurseForge schon ein Classic-Addon).
   bei Max eingespielt, **Ingame-Test und Tag `v1.1.0` stehen aus**.
 - Ab 08.12.2026 Weiterentwicklung in Claude-Code-Sessions direkt in diesem Repo (Regeln: `CLAUDE.md`).
 - 1.2.0 (08.12.2026, Branch `claude/project-thread-idquul`): mehrere Sequenzen, Zahnrad-Menü, Rechtsklick-Fehler.
-  Abgleich mit der Skillung (Anpassen + Option), Wowhead ohne Reihenfolge. Smoke-Test grün (227 Prüfungen),
+  Abgleich mit der Skillung (Anpassen + Option), Wowhead ohne Reihenfolge, Icy-Veins-Import (neue Datei in der TOC →
+  Neustart nötig). Smoke-Test grün (239 Prüfungen),
   **Ingame-Test steht aus**.
 
 ## Offen
 1. Ingame-Test 1.1.0 (Import mit echtem Link, Einfügemarke, Abzeichen), danach Tag `v1.1.0`.
 2. Wowhead-Import an mehreren Klassen im Spiel prüfen (Zuordnung Wowhead-Index → Talent über Reihe/Spalte;
    Alphabet über 20 Talente pro Baum hinaus nur geraten: `x`, `y`).
-3. Icy-Veins-Import – braucht einen Beispiel-Link aus deren Forever-Rechner (mit Reihenfolge).
+3. ~~Icy-Veins-Import~~ – erledigt in 1.2.0 (Ingame-Bestätigung der TraitNodeIDs steht aus).
 4. Rahmen der Leiste passt noch nicht ganz zum Fenster-Rahmen.
 5. Idee: Export/Import als Text, um Reihenfolgen zu teilen.
 6. Ingame-Test 1.2.0 (Testplan Punkt 6), danach nach `main` und Tag.

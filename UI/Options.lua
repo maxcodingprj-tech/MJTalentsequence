@@ -96,10 +96,22 @@ function ns.DoImport(text, firstTree)
 		ns.Error(L.ERR_NOT_OPEN)
 		return
 	end
+	local _, classToken = UnitClass("player")
+	local myClass = classToken and classToken:lower()
+
+	-- Icy Veins: Reihenfolge steht immer im Link
+	local icy = ns.Model.ParseIcyVeins(text)
+	if icy then
+		if icy.class and myClass and icy.class ~= myClass then return Fail(L.IMPORT_WRONG_CLASS) end
+		ns.Recorder:Stop()
+		local steps, e = ns.Model.ImportIcyVeins(ns.Model.Build(bar.tf), icy, icy.class or myClass)
+		if not steps then return Fail(e) end
+		return ns.FinishImport(steps, bar:CurrentSpec())
+	end
+
 	local parsed, err = ns.Model.ParseWowhead(text)
 	if not parsed then return Fail(err) end
-	local _, classToken = UnitClass("player")
-	if classToken and parsed.class ~= classToken:lower() then return Fail(L.IMPORT_WRONG_CLASS) end
+	if myClass and parsed.class ~= myClass then return Fail(L.IMPORT_WRONG_CLASS) end
 	ns.Recorder:Stop()
 	local m = ns.Model.Build(bar.tf)
 
@@ -123,6 +135,11 @@ function ns.DoImport(text, firstTree)
 	steps, err = ns.Model.ImportWowhead(m, parsed, firstTree)
 	if not steps then return Fail(err) end
 	if not parsed.order then ns.Print(L.IMPORT_GENERATED) end
+	ns.FinishImport(steps, spec)
+end
+
+-- Fertige Schritte übernehmen: in eine leere Sequenz direkt, sonst Ersetzen / Neue Sequenz
+function ns.FinishImport(steps, spec)
 	if #ns:GetSteps(spec) > 0 then
 		pendingImport = { steps = steps, spec = spec }
 		StaticPopup_Show("MJTALENTSEQUENCE_IMPORT_REPLACE", ns:GetSequence(spec).name)

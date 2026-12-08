@@ -48,7 +48,7 @@ L.SETTING_MINIMAL_TIP = "Zeigt nur den Aufnahme-Knopf und die nächsten zwei Tal
 L.SETTING_TOOLTIPS_TIP = "Tooltips in der Leiste und am Aufnahme-Knopf. Shift-Klick schaltet sie ebenfalls um. Talent-Tooltips während der Aufnahme bleiben immer an."
 
 -- Befehle
-L.SLASH_HELP = "/mjts – Einstellungen  ·  /mjts import – aus Wowhead importieren  ·  /mjts check – Regeln mit dem Spiel vergleichen"
+L.SLASH_HELP = "/mjts – Einstellungen  ·  /mjts import – aus Wowhead oder Icy Veins importieren  ·  /mjts check – Regeln mit dem Spiel vergleichen"
 L.CHECK_NO_TREE = "Öffne das Talentfenster (N) und gib dann /mjts check noch einmal ein."
 L.CHECK_OK = "Regeln stimmen mit dem Spiel überein: %d/%d Punkte-Schwellen, %d/%d Voraussetzungen."
 L.CHECK_BAD = "Regeln weichen vom Spiel ab (%d/%d Punkte-Schwellen, %d/%d Voraussetzungen stimmen). Betroffen: %s"
@@ -59,10 +59,10 @@ L.HINT_INSERT = "Einfügen bei Stufe %d  ·  Klick auf das +-Feld: hinten anfüg
 L.SLOT_EDIT_HINT = "Klick: neue Talente vor diesem einfügen  ·  Rechtsklick: diesen Punkt entfernen"
 L.LEARNED = "Schon gelernt: %d/%d"
 L.ERR_REMOVE_BREAKS = "Punkt kann nicht entfernt werden: Stufe %d wäre dann nicht mehr möglich (%s)"
-L.MENU_IMPORT = "Aus Wowhead importieren …"
+L.MENU_IMPORT = "Importieren (Wowhead / Icy Veins) …"
 L.BUTTON_IMPORT = "Importieren"
-L.IMPORT_PROMPT = "Füge einen Link aus dem WoW-Forever-Talentrechner von Wowhead ein.\nHat der Link keine „Talent Order“, wird eine sinnvolle Reihenfolge erzeugt."
-L.IMPORT_INVALID = "Das sieht nicht nach einem Link aus dem Wowhead-Talentrechner aus."
+L.IMPORT_PROMPT = "Füge einen Link aus dem WoW-Forever-Talentrechner von Wowhead oder Icy Veins ein.\nHat ein Wowhead-Link keine „Talent Order“, wird eine sinnvolle Reihenfolge erzeugt."
+L.IMPORT_INVALID = "Das sieht nicht nach einem Link aus dem Talentrechner von Wowhead oder Icy Veins aus."
 L.IMPORT_MISMATCH = "Der Link passt nicht zu deinem Talentbaum (andere Klasse oder Spielversion?). Nichts wurde importiert."
 L.IMPORT_RULES = "Die importierte Reihenfolge verletzt bei Stufe %d die Talentregeln: %s"
 L.IMPORT_WRONG_CLASS = "Dieser Link ist für eine andere Klasse."
@@ -113,3 +113,4 @@ L.IMPORT_GENERATED = "Der Link hatte keine Reihenfolge – sie wurde erzeugt: Ba
 L.SETTING_AUTO_ADJUST = "Automatisch an meine Skillung anpassen"
 L.SETTING_AUTO_ADJUST_TIP = "Weichen deine gelernten Talente von der Sequenz ab, zeigt die Leiste die an sie angepasste Fassung (gelernte Punkte zuerst, der Rest in seiner Reihenfolge). Die gespeicherte Sequenz bleibt unverändert."
 L.ADJUSTED_VIEW = "Angepasst an deine Skillung angezeigt – die gespeicherte Sequenz bleibt unverändert."
+L.IMPORT_UNKNOWN_TALENT = "Der Link enthält Talente, die diese Version des Addons noch nicht kennt. Nichts wurde importiert – bitte das Addon aktualisieren."

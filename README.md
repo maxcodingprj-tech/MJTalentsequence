@@ -9,7 +9,7 @@ No website, no import strings, no guessing. Open your talents, click the record 
 - **Record in the talent window itself.** Click the slim record button on the left of the bar, then click talents. Left-click adds a point, right-click takes the last one back, Esc stops. Recording ends on its own at 51 points (level 10–60).
 - **The tree shows your planned state, not your real one.** While recording, every talent is drawn the way the game would show it after the points you have recorded: green when you can take it, gold when it's maxed, greyed out and locked when the tree doesn't have enough points yet, grey when a prerequisite is missing. The real rank numbers and tier boxes are hidden until you stop.
 - **Rules straight from the talent tree.** Tier requirements (5 points per row in that tree), prerequisite arrows and max ranks are read from the tree itself – so it works for every class. While recording, only the points you record count; talents your character already has are ignored. `/mjts check` compares the rules with the game for your character, if you ever want to be sure.
-- **Import from Wowhead.** Paste a link from the Wowhead WoW Forever talent calculator. With a "Talent Order" it is taken over exactly; without one, a sensible levelling order is built for you (you pick the tree to start with). Everything is checked against the rules.
+- **Import from Wowhead or Icy Veins.** Paste a link from either WoW Forever talent calculator. Icy Veins links always carry the order. Wowhead links: with a "Talent Order" it is taken over exactly; without one, a sensible levelling order is built for you (you pick the tree to start with). Everything is checked against the rules.
 - **Edit any time.** While recording, click an icon in the bar to insert talents before it, right-click to remove a point. Changes that would break a later step are refused with the reason.
 - **See what you already have.** While recording, talents your character has already learned show a small blue rank badge.
 - **Follow it while levelling.** A bar below the talent window shows the whole sequence with the level for each point. Talents you already have are ticked off, the next one is highlighted in the bar and glows in the tree – but only when you actually have a free talent point.
@@ -34,7 +34,7 @@ The small cog above the record button opens the menu: pick or manage sequences, 
 ## Commands
 
 - `/mjts` – settings (also in *Options › AddOns* and the AddOn menu on the minimap)
-- `/mjts import` – import a sequence from the Wowhead talent calculator
+- `/mjts import` – import a sequence from the Wowhead or Icy Veins talent calculator
 - `/mjts check` – compare the addon's rules with the game for your character
 
 ## Good to know

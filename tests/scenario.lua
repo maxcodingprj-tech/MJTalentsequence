@@ -471,7 +471,7 @@ local cog = bar.SettingsButton
 check(cog and cog.Icon._atlas == "QuestLog-icon-setting" and MJTalentSequenceSide.SettingsButton, "Zahnrad-Knopf in Leiste und Seitenleiste")
 check(cog:HandlesGlobalMouseEvent("LeftButton", "GLOBAL_MOUSE_DOWN") and not cog:HandlesGlobalMouseEvent("LeftButton", "GLOBAL_MOUSE_UP"), "Zahnrad fängt den globalen Mausklick ab")
 cog:GetScript("OnClick")(cog, "LeftButton")
-check(MENU_OPEN and MENU["Import from Wowhead…"] and MENU["Compare rules with the game"], "Zahnrad öffnet das Menü")
+check(MENU_OPEN and MENU["Import (Wowhead / Icy Veins)…"] and MENU["Compare rules with the game"], "Zahnrad öffnet das Menü")
 check(not MENU["Settings…"], "Kein Eintrag, der Blizzards Einstellungsfenster öffnet (schließt das Talentfenster)")
 local order = table.concat(MENU_ORDER, "|")
 check(order:match("^#MJ Talent Sequence|#Sequence for Primary|"), "Menü beginnt mit den Sequenzen der Spec (" .. order .. ")")
@@ -727,3 +727,45 @@ SetSetting("autoAdjust", false); Flush()
 check(bar.Warn:IsShown() and not ns.bar.adjustedView, "Option aus: wieder Warnung")
 PURCHASED = {}
 ns.bar:Refresh()
+
+---------------------------------------------------------------- 1.2.0: Import aus dem Icy-Veins-Rechner
+-- Echter Link von Max: jedes Zeichen ist ein Punkt, alle Zeichen sind in der Tabelle bekannt
+local IV = "https://www.icy-veins.com/wow-forever/rogue-talent-calculator#tc-iihhhmmmpp66nnjrvvwwwSStuuuuusssssx2222233377555c8a~70755-6b631983"
+local ivp = ns.Model.ParseIcyVeins(IV)
+check(ivp and ivp.class == "rogue" and #ivp.order == 51, "Icy-Veins-Link gelesen (Klasse, 51 Punkte, Version abgeschnitten)")
+local known, perNode = true, {}
+for ch in ivp.order:gmatch(".") do
+	local id = ns.ICY_VEINS.rogue[ch]
+	if not id then known = false else perNode[id] = (perNode[id] or 0) + 1 end
+end
+check(known and perNode[113635] == 2 and perNode[105724] == 1, "Alle Zeichen bekannt (Dual Wield Specialization 2×, Adrenaline Rush 1×)")
+local classes, ids, dupes = 0, {}, 0
+for _, map in pairs(ns.ICY_VEINS) do
+	classes = classes + 1
+	for _, id in pairs(map) do if ids[id] then dupes = dupes + 1 end; ids[id] = true end
+end
+check(classes == 9 and dupes == 0, "Tabelle für alle 9 Klassen, jede TraitNodeID nur einmal")
+check(not ns.Model.ParseIcyVeins("https://www.wowhead.com/forever/talent-calc/rogue/500051-5"), "Wowhead-Link ist kein Icy-Veins-Link")
+
+-- Import gegen den Mock-Baum (eigene Zuordnung für die Mock-Talente)
+local realRogue = ns.ICY_VEINS.rogue
+ns.ICY_VEINS.rogue = { a = 101, b = 102, c = 103, d = 201, x = 9999 }
+setSteps({})
+ns.DoImport("https://www.icy-veins.com/wow-forever/rogue-talent-calculator#tc-aaaaaccdb~70755-6b631983")
+check(nodes(ns:GetSteps(1)) == "101,101,101,101,101,103,103,201,102" and lastChat():match("imported: 9/51"), "Icy Veins: Reihenfolge genau übernommen")
+ns.DoImport("#tc-aaaaab")
+check(POPUP == "MJTALENTSEQUENCE_IMPORT_REPLACE", "Ohne Klasse im Link: eigene Klasse, Rückfrage beim Ersetzen")
+AcceptPopup()
+check(nodes(ns:GetSteps(1)) == "101,101,101,101,101,102", "Ersetzt")
+local n6 = #ns:GetSteps(1)
+ns.DoImport("https://www.icy-veins.com/wow-forever/druid-talent-calculator#tc-aaaaa")
+check(lastErr():match("different class") and #ns:GetSteps(1) == n6, "Icy Veins andere Klasse: abgelehnt")
+ns.DoImport("https://www.icy-veins.com/wow-forever/rogue-talent-calculator#tc-aaZ")
+check(lastErr():match("doesn't know yet") and #ns:GetSteps(1) == n6, "Unbekanntes Zeichen: abgelehnt mit Hinweis aufs Update")
+ns.DoImport("https://www.icy-veins.com/wow-forever/rogue-talent-calculator#tc-ax")
+check(lastErr():match("match your talent tree"), "Talent nicht im Baum: abgelehnt")
+ns.DoImport("https://www.icy-veins.com/wow-forever/rogue-talent-calculator#tc-aaaaaa")
+check(lastErr():match("match your talent tree"), "Mehr Ränge als möglich: abgelehnt")
+ns.DoImport("https://www.icy-veins.com/wow-forever/rogue-talent-calculator#tc-caaaaa")
+check(lastErr():match("breaks the talent rules at level 10") and #ns:GetSteps(1) == n6, "Regelverstoß: abgelehnt mit Stufe")
+ns.ICY_VEINS.rogue = realRogue
