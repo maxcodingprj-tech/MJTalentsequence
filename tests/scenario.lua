@@ -1053,5 +1053,10 @@ check(not seqItem("X", "Clear…").enabled and not seqItem("X", "Copy").enabled 
 seqItem("X", "Delete…").fn()
 AcceptPopup()
 check(not ns:IndexOfSequence(X) and ns:GetSequence(1) == Yc, "Löschen über das Untermenü")
+-- Auswahl einer Sequenz mit Untermenü schließt das Menü (sonst bleibt die alte Auswahl markiert stehen)
+ns.bar:OpenMenu(bar.SettingsButton)
+local selY
+for _, t in ipairs(MENU_ORDER) do if t:sub(1, 7) == "Y neu  " then selY = MENU[t] end end
+check(selY and selY.radio and next(selY.children) and selY.respondIfSubmenu == true, "Sequenz mit Untermenü darf auf Klick reagieren (Menü schließt, keine veraltete Auswahl)")
 check(StaticPopupDialogs.MJTALENTSEQUENCE_IMPORT.text:find("Copy Link", 1, true) and StaticPopupDialogs.MJTALENTSEQUENCE_IMPORT.text:find("address bar", 1, true), "Import-Dialog sagt, woher die Links kommen")
 check(#ERRORS == 1, "Keine Lua-Fehler im ganzen Szenario")

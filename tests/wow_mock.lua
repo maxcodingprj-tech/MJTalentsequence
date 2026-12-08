@@ -182,6 +182,7 @@ MenuUtil = { CreateContextMenu = function(owner, gen)
 		if parent and parent.children then parent.children[t] = e end
 		function e:SetEnabled(v) self.enabled = v end
 		function e:SetTooltip(fn) self.tooltipFn = fn end
+		function e:SetShouldRespondIfSubmenu(v) self.respondIfSubmenu = v end
 		function e:TooltipText() if not self.tooltipFn then return nil end TOOLTIP_LINES = {}; self.tooltipFn(GameTooltip, self); return table.concat(TOOLTIP_LINES, "\n") end
 		MENU[t] = e
 		MENU_ORDER[#MENU_ORDER + 1] = t

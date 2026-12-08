@@ -29,6 +29,8 @@ No website, no import strings, no guessing. Open your talents, click the record 
 ![Follow the sequence while levelling](https://raw.githubusercontent.com/maxcodingprj-tech/MJTalentsequence/main/docs/screenshots/levelling.jpg)
 ![Warning when your learned talents differ from the sequence](https://raw.githubusercontent.com/maxcodingprj-tech/MJTalentsequence/main/docs/screenshots/adjust.jpg)
 ![Minimal Footprint side panel](https://raw.githubusercontent.com/maxcodingprj-tech/MJTalentsequence/main/docs/screenshots/minimal-footprint.jpg)
+![Cog menu with several sequences](https://raw.githubusercontent.com/maxcodingprj-tech/MJTalentsequence/main/docs/screenshots/menu.jpg)
+![Import from Wowhead or Icy Veins](https://raw.githubusercontent.com/maxcodingprj-tech/MJTalentsequence/main/docs/screenshots/import.jpg)
 
 ## How to use
 

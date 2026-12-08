@@ -47,6 +47,7 @@
 - Importing while recording ends the recording first.
 - Inspecting another player ends a running preview or recording.
 - Locked talents no longer shine through the recording / preview overlay.
+- Picking a sequence in the menu now closes it, instead of leaving the old selection checked until reopened.
 - Bar hints never wrap onto a second line; in narrow windows the short form is shown.
 
 ## 1.1.0 (07.12.2026)

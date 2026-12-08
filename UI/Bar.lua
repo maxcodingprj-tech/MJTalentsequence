@@ -777,6 +777,9 @@ function Bar:OpenMenu(owner)
 			local radio = root:CreateRadio(text,
 				function() return ns.cdb.active[spec] == i end,
 				function() Bar:SelectSequence(spec, i) end)
+			-- Hat der Eintrag ein Untermenü, ignoriert Blizzards Menü die Antwort „schließen“, solange das nicht
+			-- erlaubt ist – dann blieb das Menü offen und zeigte die alte Auswahl. Auswahl schließt das Menü.
+			if radio.SetShouldRespondIfSubmenu then radio:SetShouldRespondIfSubmenu(true) end
 			Enable(radio:CreateButton(L.MENU_SEQ_COPY, function() Bar:NewSequence(spec, q) end),
 				#q.steps > 0, L.MENU_DISABLED_EMPTY)
 			radio:CreateButton(L.MENU_SEQ_RENAME, function()

@@ -43,8 +43,7 @@ direkt im Talentfenster auf und prüft jeden Klick gegen die Regeln des Baums.
 - Entworfen für das **Standard-Talentfenster von WoW Forever**; Addons, die das Talentfenster ersetzen oder
   umbauen, werden nicht unterstützt.
 - Screenshots: Max' Aufnahmen liegen in `C:\Users\mag01\Desktop\MJTSScreenS`, eine Auswahl als JPG in
-  `docs/screenshots/` (für die README). `Menu.png` und `Link.png` zeigen den Stand vor der Menü-/Dialog-Änderung
-  vom 08.12. – vor dem Upload neu aufnehmen.
+  `docs/screenshots/` (für die README). alle aktuell (Menü und Import-Dialog am 08.12. neu aufgenommen).
 
 ## Vorschlag Summary ab 1.2.0 (max. ~120 Zeichen)
 Record, preview and follow your talent order right in the WoW Forever talent window – import from Wowhead or Icy Veins.
